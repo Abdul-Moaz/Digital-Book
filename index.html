@@ -498,7 +498,7 @@ h1,h2,h3,.section-title,.cat-num,.lead-num,.brand h1{font-family:"Outfit","Manro
 .auth-brand .mark{width:54px;height:54px;flex:none;border-radius:16px;display:grid;place-items:center;color:#a5f3fc;
   background:linear-gradient(145deg,#123a8f,#0e7490);box-shadow:0 10px 24px rgba(18,58,143,.35)}
 .auth-brand h1{margin:0;font-size:26px;letter-spacing:.01em}
-.auth-card h2{margin:16px 0 6px;font-size:20px}
+.auth-card h2{margin:16px 0 14px;font-size:20px}
 .auth-card p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 18px;font-weight:600}
 .auth-card .btn{width:100%;margin-top:4px}
 .auth-error{display:none}
@@ -1585,7 +1585,7 @@ function saveSupabaseConfig(url,key){
 function clearSupabaseConfig(){
   /* Remember the disconnect on this device, otherwise the built-in
      default connection would switch itself straight back on. Saving
-     a connection again (Settings or login page) removes this flag. */
+     a connection again (Settings Advanced) removes this flag. */
   try{
     localStorage.setItem(SUPABASE_KEY,JSON.stringify({disabled:true}));
     /* Supabase was connected here (built-in default), so disconnecting
@@ -2293,32 +2293,6 @@ function dataModeBannerHtml(){
     'system.</span></div>';
 }
 
-function sbAuthHtml(cfg){
-  return (cfg
-    ? '<p class="note" style="margin-top:14px;text-align:center">'+
-      '<b>Supabase connected.</b> Login and your data loads automatically. '+
-      'Only logged-in users can see the data; public people see nothing.</p>'
-    : '<p class="note" style="margin-top:14px;text-align:center">Local mode on this device. '+
-      'The Admin can connect the secure Supabase system in Settings.</p>')+
-  '<details class="sb-connect"><summary>'+
-    (cfg? "Advanced: change Supabase connection on this device"
-        : "Connect Supabase on this device")+'</summary>'+
-    '<p class="note">Only enter the Supabase Project URL and anon key given by your Admin. '+
-    'Never enter the service_role key.</p>'+
-    '<form id="sb-connect-form">'+
-      '<div class="field"><label for="sb-url">Supabase Project URL</label>'+
-      '<input id="sb-url" autocomplete="off" placeholder="https://your-project.supabase.co" value="'+
-        esc(cfg? cfg.url : DEFAULT_SUPABASE_URL)+'" required></div>'+
-      '<div class="field"><label for="sb-key">Supabase anon (publishable) key</label>'+
-      '<input id="sb-key" type="password" autocomplete="off" placeholder="'+
-        (cfg? "Saved key - leave blank to keep it"
-            : "Leave blank for the Digital-Book default key")+'"></div>'+
-      '<button class="btn btn-soft" type="submit" style="width:100%">Save and Test Connection</button>'+
-    '</form>'+
-    (cfg? '<button class="btn btn-ghost" type="button" id="sb-disconnect-login" '+
-      'style="width:100%;margin-top:8px">Disconnect Supabase on this device</button>' : "")+
-  '</details>';
-}
 /* Simple Supabase card: connection status, auto-save status and the
    public security check. All difficult options (connection details,
    SQL setup, disconnect) stay hidden inside Advanced. There are no
@@ -4347,7 +4321,7 @@ function renderAuth(){
         '<p>First time here: create your own username and password. '+
         'This account will have full access. After login, you can create '+
         'Worker accounts in Settings for testing.</p>'
-      : '<h2>Login</h2><p>Write your username and password to open Digital Book.</p>')+
+      : '<h2>Login</h2>')+
     '<div class="alert alert-error auth-error" id="auth-error" role="alert"></div>'+
     '<form id="auth-form">'+
       (setup
@@ -4369,38 +4343,10 @@ function renderAuth(){
         : "")+
       '<button class="btn btn-primary" type="submit">'+
         (setup? "Create account and open" : "Login")+'</button>'+
-    '</form>'+sbAuthHtml(sbCfg)+'</section></main>';
+    '</form></section></main>';
   function authError(msg){
     var el=$("#auth-error"); el.textContent=msg; el.classList.add("show");
   }
-  var sbConnectForm=$("#sb-connect-form");
-  if(sbConnectForm) sbConnectForm.addEventListener("submit",function(e){
-    e.preventDefault();
-    var url=cleanSupabaseUrl($("#sb-url").value);
-    var key=cellStr($("#sb-key").value), old=supabaseConfig();
-    if(!key && old) key=old.anonKey;
-    if(!key && url===DEFAULT_SUPABASE_URL) key=DEFAULT_SUPABASE_ANON_KEY;
-    var err=validateSupabaseConfig(url,key);
-    if(err){ authError(err); return; }
-    saveSupabaseConfig(url,key);
-    toast("Supabase connection saved. Testing...");
-    sbTestConnection().then(function(r){
-      toast(r==="ready"
-        ? "Supabase connected. User and secure data tables are ready. Login with your Supabase username."
-        : r==="users-only"
-        ? "Supabase connected, but the secure data tables are not ready. Admin: run the new SQL setup from Settings."
-        : "Supabase connected, but the tables are not ready. Admin: run the SQL setup from Settings.");
-      renderAuth();
-    }).catch(function(e2){
-      authError("Supabase test failed: "+e2.message+" Please check the Project URL and anon key.");
-    });
-  });
-  var sbDiscLogin=$("#sb-disconnect-login");
-  if(sbDiscLogin) sbDiscLogin.addEventListener("click",function(){
-    clearSupabaseConfig();
-    toast("Supabase disconnected on this device. Local accounts are active.");
-    renderAuth();
-  });
   $("#auth-form").addEventListener("submit",function(e){
     e.preventDefault();
     var username=cellStr($("#auth-user").value), pw=$("#auth-pass").value;
@@ -4470,7 +4416,7 @@ function renderAuth(){
           else if(err.status===400 || err.status===401)
             authError("Username or password is wrong.");
           else
-            authError("Cannot connect to Supabase. Check internet and the Supabase connection, or login with the local Admin account.");
+            authError("Cannot connect. Check your internet, or login with the local Admin account.");
         });
       });
       return;
@@ -4685,13 +4631,11 @@ function dashboardHtml(){
   /* Dashboard keeps only the user name/role, KPI numbers and charts.
      Suggested options (Performance, Missing Data, reminders) are in
      the Menu only. */
-  var html=userBarHtml()+dataModeBannerHtml();
+  var html=userBarHtml();
   if(!total){
     html+='<div class="card empty"><h3>Start here</h3>'+
       (isWorker()
         ? '<p>No comments yet. Please check again after the Admin uploads the latest report.</p>'
-        : sbSessionActive()
-        ? '<p>Open the menu and press the upload symbol, then upload your two Excel files. They auto-save to Supabase - no extra button - and every logged-in user will see the data. Public people will see nothing.</p>'
         : '<p>Open the menu and press the upload symbol, then upload your two Excel files.</p>')+
       '<div class="steps">'+
       '<div class="step"><b>1</b><h4>Upload Master File</h4><p>Panel Number, leadmen, Foreman, Bulid in, Zone and Line.</p></div>'+

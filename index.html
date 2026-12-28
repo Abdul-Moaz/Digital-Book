@@ -829,6 +829,15 @@ input,select,textarea{background:var(--card)}
   border-radius:12px;background:var(--soft);color:var(--ink);resize:vertical}
 .sb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .sb-status{margin-bottom:12px}
+.sb-auto-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sb-auto-banner .sb-retry{margin-left:auto}
+.upload-meta .bad{color:var(--red)}
+.upload-meta .wait{color:var(--amber)}
+.sb-simple-list{margin:0 0 12px;padding-left:20px;line-height:1.7;font-size:13.5px;font-weight:600}
+.sb-advanced{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.sb-advanced>summary{cursor:pointer;font-weight:800;font-size:13.5px;color:var(--blue2);min-height:36px}
+:root[data-theme="dark"] .sb-advanced>summary{color:#bcd9f2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sb-advanced>summary{color:#bcd9f2}}
 .alert svg{vertical-align:-3px;margin-right:6px}
 .access-chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;
   font-weight:800;background:var(--soft);color:var(--blue2)}
@@ -846,11 +855,12 @@ input,select,textarea{background:var(--card)}
    Digital Book
    Secure online system: NO report data, Master File data or WhatsApp
    numbers are written in this file. User accounts, Inspection Report
-   data, Master File data (with WhatsApp details), performance and
-   history are stored in Supabase tables protected by Row Level
-   Security, so only logged-in users can read them and public people
-   see no data. The Admin uploads the Excel files and the data saves
-   to Supabase; every logged-in user then sees the same data. The
+   data, Master File data (with WhatsApp details), performance, history
+   and each user's settings are stored in Supabase tables protected by
+   Row Level Security, so only logged-in users can read them and public
+   people see no data. Uploading an Excel file auto-saves to Supabase
+   (no manual Upload Data button), and logging in auto-loads the same
+   data on every device. The
    Digital-Book Supabase project (URL + anon key only) is built in, so
    every device connects automatically. Local accounts and data in
    this browser are the fallback only, and the page clearly shows that.
@@ -1242,6 +1252,7 @@ function savePrefs(){
     map[currentUser? currentUser.username : "_device"]=userPrefs;
     localStorage.setItem(PREFS_KEY,JSON.stringify(map));
   }catch(e){}
+  scheduleSbSettingsSave(); /* auto-save settings to Supabase too */
 }
 function applyTheme(){
   var t=userPrefs.theme||"system";
@@ -1363,7 +1374,7 @@ function logout(){
   /* Secure system: after a Supabase logout, remove the cached data from
      this device. It loads again from Supabase on the next login, so a
      person without an account cannot read it here. */
-  if(wasSupabase){ wipeLocalDataCache(); sbDataState={mode:"local",msg:"",at:0}; }
+  if(wasSupabase){ wipeLocalDataCache(); sbResetSyncState(); }
   try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
   render();
 }
@@ -1502,6 +1513,22 @@ var SUPABASE_SQL=[
 "  with check (public.digital_book_is_admin());",
 "grant select on public.digital_book_history to anon;",
 "grant select, insert, update, delete on public.digital_book_history to authenticated;",
+"-- Each user's own settings (theme, reminders, search method, report",
+"-- columns, selected charts...). A user can read/write ONLY his own",
+"-- settings row; nobody else, and never the public.",
+"create table if not exists public.digital_book_user_settings (",
+"  user_id uuid primary key references auth.users(id) on delete cascade,",
+"  payload jsonb not null default '{}'::jsonb,",
+"  updated_at timestamptz not null default now()",
+");",
+"alter table public.digital_book_user_settings enable row level security;",
+"drop policy if exists digital_book_user_settings_own on public.digital_book_user_settings;",
+"create policy digital_book_user_settings_own on public.digital_book_user_settings",
+"  for all to authenticated",
+"  using (user_id = auth.uid() and public.digital_book_is_user())",
+"  with check (user_id = auth.uid() and public.digital_book_is_user());",
+"grant select on public.digital_book_user_settings to anon;",
+"grant select, insert, update, delete on public.digital_book_user_settings to authenticated;",
 "-- Public check: without login, every table above must return 0 rows."
 ].join("\n");
 function supabaseConfig(){
@@ -1645,7 +1672,8 @@ function sbLogin(username,pw){
 function sbTestConnection(){
   return sbFetch("/auth/v1/health").then(function(){
     var tables=["digital_book_profiles","digital_book_inspection",
-      "digital_book_master","digital_book_history"];
+      "digital_book_master","digital_book_history",
+      "digital_book_user_settings"];
     var missing=[], chain=Promise.resolve();
     tables.forEach(function(t){
       chain=chain.then(function(){
@@ -1712,22 +1740,94 @@ function validateSupabaseSession(){
    have no login, so Row Level Security gives them no records. */
 var SB_DATA_TABLES={inspection:"digital_book_inspection",
   master:"digital_book_master",history:"digital_book_history"};
+var SB_SETTINGS_TABLE="digital_book_user_settings";
 var SB_PENDING_KEY="cms_sb_pending_push_v1";
-var sbDataState={mode:"local",msg:"",at:0}; /* local|loading|online|error */
-var sbPulling=false;
+/* Auto-save status shown to the user (saving / saved / error, with
+   date and time). mode: local|loading|saving|online|pending|error */
+var sbDataState={mode:"local",msg:"",at:0,label:""};
+var sbKindState={inspection:{mode:"none",msg:"",at:0},
+  master:{mode:"none",msg:"",at:0}};
+var sbSettingsState={mode:"local",msg:"",at:0};
+var sbPulling=false, sbTokenPromise=null, sbSettingsTimer=null,
+  sbApplyingSettings=false;
+function sbResetSyncState(){
+  sbDataState={mode:"local",msg:"",at:0,label:""};
+  sbKindState={inspection:{mode:"none",msg:"",at:0},
+    master:{mode:"none",msg:"",at:0}};
+  sbSettingsState={mode:"local",msg:"",at:0};
+}
+function sbWhen(at){
+  if(!at) return "";
+  var d=new Date(at);
+  return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})+
+    ", "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function sbKindLabel(kind){
+  return kind==="inspection"? "Inspection Report"
+    : kind==="master"? "Master File" : "Data";
+}
+function sbLabelForKinds(kinds){
+  if(kinds.indexOf("inspection")>-1 && kinds.indexOf("master")===-1)
+    return "Inspection Report";
+  if(kinds.indexOf("master")>-1 && kinds.indexOf("inspection")===-1)
+    return "Master File";
+  return "Data";
+}
 function sbSessionActive(){
   return !!(supabaseConnected() && currentUser &&
     currentUser.source==="supabase" && currentUser.accessToken);
 }
 function sbCanWriteData(){ return sbSessionActive() && isFull(); }
-function sbSetPending(on){
+/* Which data is still waiting to auto-save (kept on this device so a
+   failed save is retried automatically on the next Supabase login). */
+function sbPendingKinds(){
   try{
-    if(on) localStorage.setItem(SB_PENDING_KEY,"1");
+    var v=localStorage.getItem(SB_PENDING_KEY);
+    if(!v) return [];
+    if(v==="1") return ["inspection","master","history"];
+    var a=JSON.parse(v);
+    return Array.isArray(a)? a.filter(function(k){ return !!SB_DATA_TABLES[k]; }) : [];
+  }catch(e){ return []; }
+}
+function sbSetPending(on,kinds){
+  try{
+    var cur=sbPendingKinds();
+    if(on){
+      (kinds&&kinds.length? kinds : ["inspection","master","history"])
+        .forEach(function(k){ if(cur.indexOf(k)===-1) cur.push(k); });
+    } else if(kinds && kinds.length){
+      cur=cur.filter(function(k){ return kinds.indexOf(k)===-1; });
+    } else cur=[];
+    if(cur.length) localStorage.setItem(SB_PENDING_KEY,JSON.stringify(cur));
     else localStorage.removeItem(SB_PENDING_KEY);
   }catch(e){}
 }
-function sbPending(){
-  try{ return localStorage.getItem(SB_PENDING_KEY)==="1"; }catch(e){ return false; }
+function sbPending(){ return sbPendingKinds().length>0; }
+function sbSetKindState(kinds,mode,msg,at){
+  kinds.forEach(function(kind){
+    if(sbKindState[kind])
+      sbKindState[kind]={mode:mode,msg:msg||"",at:at||Date.now()};
+  });
+}
+/* Refresh the Supabase login token when needed, so auto-save still
+   works after the page has been open for a long time. */
+function sbEnsureFreshToken(){
+  if(!sbSessionActive()) return Promise.resolve("");
+  var u=currentUser;
+  if(!u.expiresAt || u.expiresAt>Date.now()+60000 || !u.refreshToken)
+    return Promise.resolve(u.accessToken);
+  if(sbTokenPromise) return sbTokenPromise;
+  sbTokenPromise=sbFetch("/auth/v1/token?grant_type=refresh_token",
+    {method:"POST",body:{refresh_token:u.refreshToken}})
+  .then(function(data){
+    u.accessToken=data.access_token;
+    u.refreshToken=data.refresh_token||u.refreshToken;
+    u.expiresAt=Date.now()+((data.expires_in||3600)*1000);
+    try{ sessionStorage.setItem(SESSION_KEY,JSON.stringify(u)); }catch(e){}
+    sbTokenPromise=null;
+    return u.accessToken;
+  }).catch(function(err){ sbTokenPromise=null; throw err; });
+  return sbTokenPromise;
 }
 function masterWithoutLoose(){
   if(!state.master) return null;
@@ -1746,32 +1846,61 @@ function sbPayload(kind){
     performanceLog:(state.performanceLog||[]).slice(-400),
     commentHistory:state.commentHistory};
 }
-function sbPushData(kinds){
+/* The one auto-save: called automatically after an Excel upload is
+   processed (and after restore/clear). No button press is needed. */
+function sbPushData(kinds,label){
+  kinds=kinds||["inspection","master","history"];
+  label=label||sbLabelForKinds(kinds);
   if(!sbCanWriteData()){
-    if(supabaseConnected() && isFull()) sbSetPending(true);
+    if(supabaseConnected() && isFull()){
+      sbSetPending(true,kinds);
+      sbSetKindState(kinds,"pending",
+        "Waiting to auto-save to Supabase.",Date.now());
+      sbDataState={mode:"pending",at:Date.now(),label:label,
+        msg:label+" is saved on this device only. Login with your "+
+          "Supabase Admin account and it will auto-save to Supabase. "+
+          "No manual upload button is needed."};
+    }
     return Promise.resolve(false);
   }
-  kinds=kinds||["inspection","master","history"];
-  var chain=Promise.resolve();
-  kinds.forEach(function(kind){
-    chain=chain.then(function(){
-      return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+"?on_conflict=id",
-        {method:"POST",token:currentUser.accessToken,
-         prefer:"resolution=merge-duplicates,return=minimal",
-         body:{id:1,payload:sbPayload(kind),
-           updated_by:currentUser.username,
-           updated_at:new Date().toISOString()}});
+  sbDataState={mode:"saving",at:Date.now(),label:label,
+    msg:"Saving "+label+" to Supabase automatically..."};
+  sbSetKindState(kinds,"saving","Saving to Supabase automatically...",Date.now());
+  return sbEnsureFreshToken().then(function(token){
+    var chain=Promise.resolve();
+    kinds.forEach(function(kind){
+      chain=chain.then(function(){
+        return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+"?on_conflict=id",
+          {method:"POST",token:token,
+           prefer:"resolution=merge-duplicates,return=minimal",
+           body:{id:1,payload:sbPayload(kind),
+             updated_by:currentUser.username,
+             updated_at:new Date().toISOString()}});
+      });
     });
-  });
-  return chain.then(function(){
-    sbSetPending(false);
-    sbDataState={mode:"online",at:Date.now(),
-      msg:"Data saved in Supabase. Only logged-in users can see it."};
+    return chain;
+  }).then(function(){
+    var at=Date.now();
+    sbSetPending(false,kinds);
+    sbSetKindState(kinds,"saved","Saved in Supabase.",at);
+    var left=sbPendingKinds();
+    sbDataState=left.length
+      ? {mode:"pending",at:at,label:label,
+         msg:"Auto-saved to Supabase: "+label+". Some earlier data is "+
+           "still waiting to auto-save."}
+      : {mode:"online",at:at,label:label,
+         msg:"Auto-saved to Supabase: "+label+
+           ". All logged-in users will see this data."};
     return true;
   }).catch(function(err){
-    sbSetPending(true);
-    sbDataState={mode:"error",at:Date.now(),
-      msg:"Data could not save to Supabase: "+err.message};
+    var at=Date.now();
+    sbSetPending(true,kinds);
+    sbSetKindState(kinds,"error",
+      "Auto-save to Supabase failed: "+err.message,at);
+    sbDataState={mode:"error",at:at,label:label,
+      msg:"Auto-save to Supabase failed for "+label+": "+err.message+
+        " The data is safe on this device and will auto-save on the "+
+        "next Supabase login, or press Retry Auto-Save."};
     throw err;
   });
 }
@@ -1783,46 +1912,56 @@ function wipeLocalDataCache(){
   idbDel(STATE_KEY);
   try{ localStorage.removeItem(STATE_KEY); }catch(e){}
 }
+/* Auto-load on login: every logged-in user gets the same secure data
+   from Supabase. Data that could not auto-save before is sent up
+   first, automatically. */
 function sbPullData(opts){
   opts=opts||{};
   if(!sbSessionActive() || sbPulling) return Promise.resolve(false);
   sbPulling=true;
-  sbDataState={mode:"loading",at:Date.now(),
-    msg:"Loading secure data from Supabase..."};
-  var rows={}, chain=Promise.resolve();
-  ["inspection","master","history"].forEach(function(kind){
-    chain=chain.then(function(){
-      return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+
-        "?id=eq.1&select=payload,updated_at",{token:currentUser.accessToken})
-      .then(function(r){ rows[kind]=(r && r[0]) || null; });
+  sbDataState={mode:"loading",at:Date.now(),label:"Data",
+    msg:"Loading data from Supabase automatically..."};
+  sbLoadUserSettings(); /* your settings auto-load with your login */
+  var rows={};
+  return sbEnsureFreshToken().then(function(token){
+    var chain=Promise.resolve();
+    ["inspection","master","history"].forEach(function(kind){
+      chain=chain.then(function(){
+        return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+
+          "?id=eq.1&select=payload,updated_at",{token:token})
+        .then(function(r){ rows[kind]=(r && r[0]) || null; });
+      });
     });
-  });
-  return chain.then(function(){
+    return chain;
+  }).then(function(){
     sbPulling=false;
     var hasRemote=!!(rows.inspection || rows.master || rows.history);
     if(!hasRemote){
       if(isFull() && (state.comments.length || state.master)){
         /* First connection: this device's data becomes the online data. */
         return sbPushData().then(function(){
-          toast("Your data is now saved in Supabase. Only logged-in users can see it.");
+          toast("Your data is now auto-saved in Supabase. Only logged-in users can see it.");
           render(); return true;
         });
       }
       if(!isFull() && (state.comments.length || state.master)){
         wipeLocalDataCache(); /* never show old device data to a Worker */
       }
-      sbDataState={mode:"online",at:Date.now(),
-        msg:"Supabase connected. No data uploaded yet."};
+      sbSetKindState(["inspection","master"],"none","",0);
+      sbDataState={mode:"online",at:Date.now(),label:"Data",
+        msg:"Supabase connected. No data uploaded yet. Upload the Excel "+
+          "files and they will auto-save to Supabase."};
       if(opts.toast)
-        toast("Supabase connected. Admin: upload the Excel files - data will save in Supabase.");
+        toast("Supabase connected. Admin: upload the Excel files - they auto-save to Supabase.");
       render(); return true;
     }
-    if(isFull() && sbPending()){
-      /* This device has newer data that could not save before: send it
-         up instead of replacing it with the older Supabase copy. */
-      return sbPushData().then(function(){
-        toast("Your pending data is now saved in Supabase.");
-        render(); return true;
+    var pending=sbPendingKinds();
+    if(isFull() && pending.length && !opts.afterPending){
+      /* This device has newer data that could not auto-save before:
+         send it up automatically, then load the fresh Supabase copy. */
+      return sbPushData(pending).then(function(){
+        toast("Your waiting data is now auto-saved in Supabase.");
+        return sbPullData({toast:opts.toast,afterPending:true});
       });
     }
     var insp=rows.inspection && rows.inspection.payload;
@@ -1838,12 +1977,21 @@ function sbPullData(opts){
     state.commentHistory=hist? (hist.commentHistory||{}) : {};
     fixStoredMasterLocations();
     if(state.comments.length) reclassifyAll();
-    sbDataState={mode:"online",at:Date.now(),
-      msg:"Secure online data loaded from Supabase."};
+    ["inspection","master"].forEach(function(kind){
+      var row=rows[kind];
+      var at=row && row.updated_at? Date.parse(row.updated_at) : 0;
+      sbKindState[kind]=row
+        ? {mode:"saved",msg:"Saved in Supabase.",at:at||Date.now()}
+        : {mode:"none",msg:"",at:0};
+    });
+    sbDataState={mode:"online",at:Date.now(),label:"Data",
+      msg:"Data loaded automatically from Supabase."+
+        (isFull()? " Uploading an Excel file auto-saves it back to Supabase." : "")};
+    if(opts.toast) toast("Data loaded from Supabase.");
     return saveState().then(function(){ render(); return true; });
   }).catch(function(err){
     sbPulling=false;
-    sbDataState={mode:"error",at:Date.now(),
+    sbDataState={mode:"error",at:Date.now(),label:"Data",
       msg:"Could not load data from Supabase: "+err.message+
         " Showing the last data saved on this device."};
     if(opts.toast)
@@ -1852,32 +2000,233 @@ function sbPullData(opts){
     return false;
   });
 }
-function sbSaveAfterChange(kinds){
+/* Called automatically after successful Excel processing. Shows the
+   saving status on screen, then the saved / error status with the
+   date and time. The user never presses an Upload Data button. */
+function sbSaveAfterChange(kinds,label){
+  kinds=kinds||["inspection","master","history"];
+  label=label||sbLabelForKinds(kinds);
   if(sbCanWriteData()){
-    setProcessing("Saving data in Supabase (secure online)...");
-    return sbPushData(kinds).then(function(){
+    setProcessing("Auto-saving "+label+" to Supabase...");
+    var job=sbPushData(kinds,label);
+    render(); /* show the Saving status on the page right away */
+    return job.then(function(){
       setProcessing(null);
-      toast("Saved in Supabase. All logged-in users will see this data.");
+      toast("Auto-saved to Supabase: "+label+" - "+sbWhen(sbDataState.at));
+      render();
       return true;
     }).catch(function(err){
       setProcessing(null);
-      toast("Warning: data saved on this device only. Supabase save failed: "+
-        err.message+" Use 'Upload My Data to Supabase Now' in Settings.");
+      toast("Auto-save to Supabase failed: "+err.message);
+      render();
       return false;
     });
   }
-  if(supabaseConnected()){
-    sbSetPending(true);
-    toast("Saved on this device only. Login with your Supabase Admin "+
-      "account to save this data in Supabase for all users.");
+  if(supabaseConnected() && isFull()){
+    return sbPushData(kinds,label).then(function(){
+      toast(label+" saved on this device. Login with your Supabase "+
+        "Admin account and it will auto-save to Supabase.");
+      render();
+      return false;
+    });
   }
+  sbDataState={mode:"local",at:Date.now(),label:label,
+    msg:"Local mode: "+label+" is only in this browser. Connect "+
+      "Supabase in Settings for auto-save."};
+  render();
   return Promise.resolve(false);
+}
+/* Only shown after an auto-save error / waiting data: one retry,
+   still no manual Upload/Download Data buttons in normal use. */
+function sbRetryAutoSave(){
+  var kinds=sbPendingKinds();
+  if(!kinds.length) kinds=["inspection","master","history"];
+  return sbSaveAfterChange(kinds,sbLabelForKinds(kinds));
+}
+function sbRetryBtnHtml(){
+  if(!sbCanWriteData()) return "";
+  if(sbDataState.mode!=="error" && sbDataState.mode!=="pending" &&
+     !sbPending()) return "";
+  return '<button type="button" class="btn btn-primary btn-sm sb-retry" '+
+    'data-sb-retry>'+icon("upload",15)+' Retry Auto-Save</button>';
+}
+/* Per-file Supabase status line for the Upload cards. */
+function sbKindStatusHtml(kind){
+  var st=sbKindState[kind]||{mode:"none",msg:"",at:0};
+  var meta=kind==="inspection"? state.inspectionMeta : state.masterMeta;
+  if(st.mode==="saving")
+    return '<br><span class="wait">Supabase: Saving automatically... '+
+      'started '+sbWhen(st.at)+'. Please wait.</span>';
+  if(st.mode==="saved")
+    return '<br><span class="ok">Supabase: Saved</span> - '+sbWhen(st.at)+
+      '. All logged-in users see this data.';
+  if(st.mode==="error")
+    return '<br><span class="bad">Supabase: Auto-save failed</span> - '+
+      sbWhen(st.at)+'. '+esc(st.msg)+' Press Retry Auto-Save above.';
+  if(st.mode==="pending" || (meta && supabaseConnected() && !sbSessionActive()))
+    return '<br><span class="wait">Supabase: Waiting to auto-save.</span> '+
+      'Login with your Supabase Admin account and it will save '+
+      'automatically - no button to press.';
+  if(meta && sbSessionActive())
+    return '<br><span class="wait">Supabase: Not saved yet.</span> '+
+      'Upload the file again and it will auto-save.';
+  return '<br>Supabase: Nothing uploaded yet. Upload = auto-save.';
+}
+/* ---------------- your settings in Supabase ----------------
+   Theme, reminders, search method, selected charts, report columns
+   and shown-data fields auto-save to your own settings row in
+   Supabase (Row Level Security: only you can read/write your row)
+   and auto-load on login, on every device. A copy stays in this
+   browser as a fast cache / offline fallback. */
+function sbSettingsPayload(){
+  return {prefs:userPrefs,
+    smartColumns:smartColumns? smartColumns.slice() : null,
+    smartViewFields:smartViewFields? smartViewFields.slice() : null};
+}
+function sbSettingsStatusText(){
+  var st=sbSettingsState;
+  if(st.mode==="saving") return "Your settings: saving to Supabase automatically...";
+  if(st.mode==="saved")
+    return "Your settings: saved in Supabase - "+sbWhen(st.at)+
+      ". They auto-load on login, on every device.";
+  if(st.mode==="setup")
+    return "Your settings: saved on this device for now. One-time setup: "+
+      "run the SQL setup in Advanced Supabase settings below, then "+
+      "settings will auto-save to Supabase.";
+  if(st.mode==="error")
+    return "Your settings: could not save to Supabase ("+esc(st.msg)+
+      ") - "+sbWhen(st.at)+". Saved on this device; they will try "+
+      "again on your next change or login.";
+  if(sbSessionActive())
+    return "Your settings auto-save to Supabase and auto-load on login.";
+  return "Your settings are on this device. Login with your Supabase "+
+    "account and they will auto-save to Supabase.";
+}
+function sbUpdateSettingsStatusEl(){
+  var el=document.getElementById("sb-settings-status");
+  if(el) el.textContent=sbSettingsStatusText().replace(/<[^>]*>/g,"");
+}
+function sbSettingsTableMissing(err){
+  return err && (err.status===404 ||
+    (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")) ||
+    /digital_book_user_settings/.test(err.message||""));
+}
+function scheduleSbSettingsSave(){
+  if(sbApplyingSettings || !sbSessionActive() || !currentUser ||
+     !currentUser.supabaseId) return;
+  clearTimeout(sbSettingsTimer);
+  sbSettingsTimer=setTimeout(function(){ sbSaveUserSettings(); },700);
+}
+function sbSaveUserSettings(){
+  if(!sbSessionActive() || !currentUser.supabaseId)
+    return Promise.resolve(false);
+  var u=currentUser;
+  sbSettingsState={mode:"saving",msg:"",at:Date.now()};
+  sbUpdateSettingsStatusEl();
+  return sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_SETTINGS_TABLE+"?on_conflict=user_id",
+      {method:"POST",token:token,
+       prefer:"resolution=merge-duplicates,return=minimal",
+       body:{user_id:u.supabaseId,payload:sbSettingsPayload(),
+         updated_at:new Date().toISOString()}});
+  }).then(function(){
+    sbSettingsState={mode:"saved",msg:"",at:Date.now()};
+    sbUpdateSettingsStatusEl();
+    return true;
+  }).catch(function(err){
+    sbSettingsState=sbSettingsTableMissing(err)
+      ? {mode:"setup",msg:err.message,at:Date.now()}
+      : {mode:"error",msg:err.message,at:Date.now()};
+    sbUpdateSettingsStatusEl();
+    return false;
+  });
+}
+function applySbSettings(payload){
+  if(!payload || typeof payload!=="object") return;
+  sbApplyingSettings=true;
+  try{
+    if(payload.prefs && typeof payload.prefs==="object"){
+      var base=loadPrefs(currentUser? currentUser.username : null);
+      Object.keys(base).forEach(function(k){
+        if(payload.prefs[k]!=null) base[k]=payload.prefs[k];
+      });
+      base.reminders=Object.assign({backup:true,upload:true,
+        oldComments:true,missingData:true,performance:true},
+        (payload.prefs.reminders||{}));
+      userPrefs=base;
+      applyTheme();
+      if(userPrefs.selectedCharts) state.selectedCharts=userPrefs.selectedCharts;
+      if(userPrefs.searchMethod==="panels"||userPrefs.searchMethod==="ranges")
+        state.masterSearch.method=userPrefs.searchMethod;
+      if(userPrefs.commentFilters){
+        state.filters.category=userPrefs.commentFilters.category||"all";
+        state.filters.status=userPrefs.commentFilters.status||"all";
+        state.filters.leadman=userPrefs.commentFilters.leadman||"all";
+      }
+      if(userPrefs.perfQuick) state.perfRange.quick=userPrefs.perfQuick;
+      state.perfRange.from=userPrefs.perfFrom||"";
+      state.perfRange.to=userPrefs.perfTo||"";
+    }
+    if(Array.isArray(payload.smartColumns) && payload.smartColumns.length){
+      var cols=payload.smartColumns.filter(function(id){
+        return SMART_COLUMNS.some(function(c){ return c.id===id; }); });
+      if(cols.length) smartColumns=cols;
+    }
+    if(Array.isArray(payload.smartViewFields)){
+      smartViewFields=payload.smartViewFields.filter(function(id){
+        return SMART_VIEW_FIELDS.some(function(f){ return f.id===id; }); });
+    }
+    /* Refresh this device's cache copies (no re-upload loop). */
+    try{
+      var map=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");
+      map[currentUser.username]=userPrefs;
+      localStorage.setItem(PREFS_KEY,JSON.stringify(map));
+      if(smartColumns){
+        var cmap=JSON.parse(localStorage.getItem(COLUMNS_KEY)||"{}");
+        cmap[currentUser.username]=smartColumns.slice();
+        localStorage.setItem(COLUMNS_KEY,JSON.stringify(cmap));
+      }
+      if(smartViewFields){
+        var vmap=JSON.parse(localStorage.getItem(VIEW_KEY)||"{}");
+        vmap[currentUser.username]=smartViewFields.slice();
+        localStorage.setItem(VIEW_KEY,JSON.stringify(vmap));
+      }
+    }catch(e){}
+  }finally{ sbApplyingSettings=false; }
+}
+function sbLoadUserSettings(){
+  if(!sbSessionActive() || !currentUser.supabaseId)
+    return Promise.resolve(false);
+  var u=currentUser;
+  return sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_SETTINGS_TABLE+"?user_id=eq."+
+      encodeURIComponent(u.supabaseId)+
+      "&select=payload,updated_at",{token:token});
+  }).then(function(rows){
+    var row=rows && rows[0];
+    if(row && row.payload){
+      applySbSettings(row.payload);
+      sbSettingsState={mode:"saved",msg:"",
+        at:row.updated_at? Date.parse(row.updated_at)||Date.now() : Date.now()};
+      sbUpdateSettingsStatusEl();
+      if(currentUser===u) render();
+      return true;
+    }
+    /* First Supabase login: this device's settings become the saved ones. */
+    return sbSaveUserSettings();
+  }).catch(function(err){
+    sbSettingsState=sbSettingsTableMissing(err)
+      ? {mode:"setup",msg:err.message,at:Date.now()}
+      : {mode:"error",msg:err.message,at:Date.now()};
+    sbUpdateSettingsStatusEl();
+    return false;
+  });
 }
 /* Public check: ask Supabase WITHOUT login (anon key only), exactly
    like a public person. Secure result = 0 records from every table. */
 function sbPublicCheck(){
   var tables=["digital_book_profiles",SB_DATA_TABLES.inspection,
-    SB_DATA_TABLES.master,SB_DATA_TABLES.history];
+    SB_DATA_TABLES.master,SB_DATA_TABLES.history,SB_SETTINGS_TABLE];
   var results=[], chain=Promise.resolve();
   tables.forEach(function(t){
     chain=chain.then(function(){
@@ -1895,38 +2244,64 @@ function sbPublicCheck(){
   });
   return chain.then(function(){ return results; });
 }
+/* Clear auto-save status banner (Dashboard + Upload Files). */
 function dataModeBannerHtml(){
+  var st=sbDataState;
   if(sbSessionActive()){
-    if(sbDataState.mode==="error")
-      return '<div class="alert alert-warn" role="status">'+icon("alert",16)+
-        esc(sbDataState.msg)+'</div>';
-    if(sbDataState.mode==="loading")
-      return '<div class="alert alert-ok" role="status">'+icon("database",16)+
-        'Loading secure data from Supabase...</div>';
-    return '<div class="alert alert-ok" role="status">'+icon("shield",16)+
-      'Secure online data: Supabase connected. Only logged-in users can '+
-      'see this data. Public people see nothing.</div>';
+    if(st.mode==="saving")
+      return '<div class="alert alert-ok sb-auto-banner" role="status">'+
+        icon("database",16)+'<span><b>Saving to Supabase automatically:</b> '+
+        esc(st.label||"Data")+'... started '+sbWhen(st.at)+
+        '. Please wait.</span></div>';
+    if(st.mode==="loading")
+      return '<div class="alert alert-ok sb-auto-banner" role="status">'+
+        icon("database",16)+'<span><b>Loading data from Supabase '+
+        'automatically...</b> started '+sbWhen(st.at)+'.</span></div>';
+    if(st.mode==="error")
+      return '<div class="alert alert-error sb-auto-banner" role="alert">'+
+        icon("alert",16)+'<span><b>Supabase auto-save / load problem</b> - '+
+        sbWhen(st.at)+'.<br>'+esc(st.msg)+'</span>'+sbRetryBtnHtml()+'</div>';
+    if(st.mode==="pending")
+      return '<div class="alert alert-warn sb-auto-banner" role="status">'+
+        icon("alert",16)+'<span><b>Waiting to auto-save to Supabase</b> - '+
+        sbWhen(st.at)+'.<br>'+esc(st.msg)+'</span>'+sbRetryBtnHtml()+'</div>';
+    if(st.mode==="online")
+      return '<div class="alert alert-ok sb-auto-banner" role="status">'+
+        icon("shield",16)+'<span><b>Supabase connected - auto-save ON.</b> '+
+        esc(st.msg)+'<br>Last saved / loaded: <b>'+sbWhen(st.at)+
+        '</b>. Only logged-in users can see this data; public people '+
+        'see nothing.</span>'+sbRetryBtnHtml()+'</div>';
+    return '<div class="alert alert-ok sb-auto-banner" role="status">'+
+      icon("shield",16)+'<span><b>Supabase connected - auto-save ON.</b> '+
+      'Data loads automatically on login, and uploading an Excel file '+
+      'auto-saves it to Supabase. Only logged-in users can see this '+
+      'data; public people see nothing.</span></div>';
   }
   if(supabaseConnected())
-    return '<div class="alert alert-warn" role="status">'+icon("alert",16)+
-      'Local fallback: you are logged in with the local Admin account. '+
-      'Login with your Supabase Admin account so data saves online '+
-      'for all users.</div>';
-  return '<div class="alert alert-warn" role="status">'+icon("alert",16)+
-    'Local mode: data is only in this browser. Connect Supabase in '+
-    'Settings for the secure online system.</div>';
+    return '<div class="alert alert-warn sb-auto-banner" role="status">'+
+      icon("alert",16)+'<span><b>Local fallback login.</b> '+
+      (sbPending()
+        ? 'Data on this device is <b>waiting to auto-save</b>. Logout '+
+          'and login with your Supabase Admin account - it will '+
+          'auto-save to Supabase automatically, no button to press.'
+        : 'Login with your Supabase Admin account so uploaded Excel '+
+          'files auto-save to Supabase for all users.')+
+      '</span></div>';
+  return '<div class="alert alert-warn sb-auto-banner" role="status">'+
+    icon("alert",16)+'<span><b>Local mode:</b> data is only in this '+
+    'browser. Connect Supabase in Settings for the secure auto-save '+
+    'system.</span></div>';
 }
 
 function sbAuthHtml(cfg){
   return (cfg
-    ? '<p class="note" style="margin-top:14px;text-align:center">Supabase connected: <b>'+
-      esc(supabaseHost())+'</b><br>Login with your Supabase username. '+
-      'Data is secure in Supabase - only logged-in users can see it. '+
-      'The local Admin account also works as fallback.</p>'
+    ? '<p class="note" style="margin-top:14px;text-align:center">'+
+      '<b>Supabase connected.</b> Login and your data loads automatically. '+
+      'Only logged-in users can see the data; public people see nothing.</p>'
     : '<p class="note" style="margin-top:14px;text-align:center">Local mode on this device. '+
       'The Admin can connect the secure Supabase system in Settings.</p>')+
   '<details class="sb-connect"><summary>'+
-    (cfg? "Change Supabase connection on this device"
+    (cfg? "Advanced: change Supabase connection on this device"
         : "Connect Supabase on this device")+'</summary>'+
     '<p class="note">Only enter the Supabase Project URL and anon key given by your Admin. '+
     'Never enter the service_role key.</p>'+
@@ -1944,30 +2319,80 @@ function sbAuthHtml(cfg){
       'style="width:100%;margin-top:8px">Disconnect Supabase on this device</button>' : "")+
   '</details>';
 }
+/* Simple Supabase card: connection status, auto-save status and the
+   public security check. All difficult options (connection details,
+   SQL setup, disconnect) stay hidden inside Advanced. There are no
+   manual Upload Data / Download Data buttons: uploading an Excel
+   file auto-saves, and logging in auto-loads. */
 function supabaseSettingsHtml(sHead){
   var cfg=supabaseConfig();
-  var masked=cfg? "Saved key ••••"+cfg.anonKey.slice(-4)+" - leave blank to keep it"
+  var masked=cfg? "Saved key \u2022\u2022\u2022\u2022"+cfg.anonKey.slice(-4)+" - leave blank to keep it"
     : "Leave blank for the Digital-Book default key";
   var html='<div class="card settings-card">'+
-    sHead("database","Supabase Secure System (Users + Data)")+
+    sHead("database","Supabase - Auto Save (Secure)")+
     (supabaseStatus
       ? '<div class="alert '+(supabaseStatus.ok? "alert-ok" : "alert-warn")+
         ' sb-status">'+esc(supabaseStatus.msg)+'</div>' : "")+
     (cfg
-      ? '<div class="alert alert-ok sb-status">Connected to <b>'+esc(supabaseHost())+
-        '</b>. Users, Roles, Inspection Report data, Master File data, WhatsApp details, '+
-        'performance and history are saved in Supabase. Only logged-in users can see the data; '+
-        'public people see nothing. Local Admin account is fallback only.</div>'
-      : '<div class="alert alert-warn sb-status">Not connected yet. Local fallback is active: '+
-        'accounts and data are only in this browser, and other users cannot see your uploaded data.</div>')+
+      ? '<div class="alert alert-ok sb-status"><b>Supabase connected</b> ('+
+        esc(supabaseHost())+'). <b>Upload Excel = auto-save. '+
+        'Login = auto-load.</b> No manual Upload Data or Download Data '+
+        'button to press.</div>'+
+        '<ul class="sb-simple-list">'+
+        '<li>Users and Roles - in Supabase</li>'+
+        '<li>Inspection Report data - auto-saves on upload</li>'+
+        '<li>Master File data, with WhatsApp details - auto-saves on upload</li>'+
+        '<li>History and Performance - in Supabase</li>'+
+        '<li>Your settings - auto-save to Supabase, auto-load on login</li>'+
+        '</ul>'+
+        '<p class="note">Row Level Security is ON for every table: only '+
+        'logged-in users can see data, only the Admin can write the '+
+        'data tables, and each user can read/write only his own '+
+        'settings. Public people see nothing.</p>'+
+        '<p class="note" id="sb-data-status">'+
+        (sbDataState.msg
+          ? esc(sbDataState.msg)+' ('+sbWhen(sbDataState.at)+')'
+          : 'Data auto-saves to Supabase on upload and auto-loads on login.')+
+        (sbPending()? ' Data on this device is waiting to auto-save.' : '')+
+        '</p>'+
+        '<p class="note" id="sb-settings-status">'+
+        sbSettingsStatusText()+'</p>'+
+        '<div class="sb-actions">'+
+        '<button class="btn btn-primary" type="button" id="sb-public-check">'+
+        icon("shield",16)+' Check Public Access</button>'+
+        sbRetryBtnHtml()+
+        '</div><div id="sb-public-result" style="margin-top:10px"></div>'
+      : '<div class="alert alert-warn sb-status">Supabase is not connected '+
+        'on this device. Local fallback is active: accounts and data are '+
+        'only in this browser. Open Advanced below to connect.</div>');
+  if(cfg && currentUser && currentUser.source!=="supabase"){
+    html+='<form id="sb-admin-form" style="margin-top:14px">'+
+      '<p><b>One-time: create your Supabase Admin account</b><br>'+
+      '<span class="note">Username: <b>'+esc(currentUser.username)+'</b> \u00b7 Name: <b>'+
+      esc(displayNameOf(currentUser))+'</b> \u00b7 Role: <b>'+esc(roleTitleOf(currentUser))+
+      '</b>. Write the password for Supabase login (at least 6 characters). '+
+      'You can keep the same password. After this, logout and login with '+
+      'it - your data and settings will auto-save and auto-load.</span></p>'+
+      '<div class="field"><label for="sb-admin-pass">Supabase password</label>'+
+      '<input id="sb-admin-pass" type="password" autocomplete="new-password" required></div>'+
+      '<div class="field"><label for="sb-admin-pass2">Write password again</label>'+
+      '<input id="sb-admin-pass2" type="password" autocomplete="new-password" required></div>'+
+      '<button class="btn btn-green" type="submit">Create My Supabase Admin Account</button></form>';
+  }
+  if(cfg && currentUser && currentUser.source==="supabase"){
+    html+='<p class="note" style="margin-top:12px">You are logged in with your <b>Supabase Admin account</b>. '+
+      'Add, see and delete users below in Add New User.</p>';
+  }
+  /* Difficult options stay hidden here - normal use never needs them. */
+  html+='<details class="sb-advanced"><summary>Advanced Supabase settings</summary>'+
+    '<p class="note" style="margin-top:10px">Normal use does not need '+
+    'anything here. The Digital-Book Project URL and anon (publishable) '+
+    'key are already built in. Never use the service_role key here.</p>'+
     '<ol class="sb-steps">'+
-      '<li>In Supabase, open your project. Go to <b>SQL Editor</b>, paste the SQL setup below, and press <b>Run</b> (one time only).</li>'+
+      '<li>One-time setup only: in Supabase, open your project, go to <b>SQL Editor</b>, paste the SQL setup below, and press <b>Run</b>. Running it again is safe, and it is also how the settings table is added.</li>'+
       '<li>In <b>Authentication</b> settings, turn <b>OFF</b> "Confirm email".</li>'+
-      '<li>The Digital-Book <b>Project URL</b> and <b>anon (publishable) key</b> are already built in below - you do not need to copy them. Never use the service_role key here.</li>'+
-      '<li>Press <b>Save and Test Connection</b> below, create your Supabase Admin account, then logout and login with it. After that, add users in <b>Add New User</b> - they will save in Supabase.</li>'+
-      '<li>Upload the Master File and Inspection Report Excel files. The data will save in Supabase, and every logged-in user will see the same data. Public people will see no data.</li>'+
-      '<li>Press <b>Check Public Access</b> below any time to confirm: without login, Supabase must return 0 records.</li>'+
-      '<li>On another phone/computer, just open the system and login with the Supabase username - it connects to Supabase automatically, nothing to enter.</li>'+
+      '<li>Press <b>Save and Test Connection</b>, create your Supabase Admin account above, then logout and login with it.</li>'+
+      '<li>After that everything is automatic: upload Excel = auto-save, login = auto-load, on every device.</li>'+
     '</ol>'+
     '<form id="sb-settings-form">'+
       '<div class="field"><label for="sb-set-url">Supabase Project URL</label>'+
@@ -1977,47 +2402,14 @@ function supabaseSettingsHtml(sHead){
       '<input id="sb-set-key" type="password" autocomplete="off" placeholder="'+esc(masked)+'"></div>'+
       '<div class="sb-actions"><button class="btn btn-primary" type="submit">Save and Test Connection</button>'+
       (cfg? '<button class="btn btn-ghost" type="button" id="sb-disconnect">Disconnect</button>' : "")+
+      (cfg && currentUser && currentUser.source==="supabase"
+        ? '<button class="btn btn-soft" type="button" id="sb-refresh-users">Refresh Supabase Users</button>' : "")+
       '</div></form>'+
     '<details class="sb-connect"><summary>SQL setup for Supabase (one time)</summary>'+
-      '<p class="note">Copy this SQL and run it in Supabase SQL Editor. It creates the user table and the secure data tables with Row Level Security. Running it again is safe.</p>'+
+      '<p class="note">Copy this SQL and run it in Supabase SQL Editor. It creates the user table, the secure data tables and the settings table, all with Row Level Security. Running it again is safe.</p>'+
       '<textarea class="sb-sql" id="sb-sql" readonly>'+esc(SUPABASE_SQL)+'</textarea>'+
       '<div class="sb-actions"><button class="btn btn-soft" type="button" id="sb-copy-sql">Copy SQL Setup</button></div>'+
-    '</details>';
-  if(cfg && currentUser && currentUser.source!=="supabase"){
-    html+='<form id="sb-admin-form" style="margin-top:14px">'+
-      '<p><b>Create your Supabase Admin account</b><br>'+
-      '<span class="note">Username: <b>'+esc(currentUser.username)+'</b> · Name: <b>'+
-      esc(displayNameOf(currentUser))+'</b> · Role: <b>'+esc(roleTitleOf(currentUser))+
-      '</b>. Write the password for Supabase login (at least 6 characters). '+
-      'You can keep the same password.</span></p>'+
-      '<div class="field"><label for="sb-admin-pass">Supabase password</label>'+
-      '<input id="sb-admin-pass" type="password" autocomplete="new-password" required></div>'+
-      '<div class="field"><label for="sb-admin-pass2">Write password again</label>'+
-      '<input id="sb-admin-pass2" type="password" autocomplete="new-password" required></div>'+
-      '<button class="btn btn-green" type="submit">Create My Supabase Admin Account</button></form>';
-  }
-  if(cfg && currentUser && currentUser.source==="supabase"){
-    html+='<p class="note" style="margin-top:12px">You are logged in with your <b>Supabase Admin account</b>. '+
-      'Add, see and delete users below in Add New User.</p>'+
-      '<div class="sb-actions"><button class="btn btn-soft" type="button" id="sb-refresh-users">Refresh Supabase Users</button></div>';
-  }
-  if(cfg){
-    var sbSession=!!(currentUser && currentUser.source==="supabase");
-    html+='<div style="margin-top:16px;border-top:1px dashed var(--line);padding-top:12px">'+
-      '<p><b>Secure data check and sync</b><br>'+
-      '<span class="note">'+
-      (sbDataState.msg? esc(sbDataState.msg)+' ' : '')+
-      (sbPending()? 'This device has data waiting to save in Supabase. ' : '')+
-      'Check Public Access asks Supabase without login, like a public person. '+
-      'Secure result: 0 records from every table.</span></p>'+
-      '<div class="sb-actions">'+
-      (sbSession
-        ? '<button class="btn btn-green" type="button" id="sb-push-data">'+icon("upload",16)+' Upload My Data to Supabase Now</button>'+
-          '<button class="btn btn-soft" type="button" id="sb-pull-data">'+icon("download",16)+' Download Latest Data from Supabase</button>'
-        : '<span class="note">Login with your Supabase Admin account to upload or download data.</span>')+
-      '<button class="btn btn-primary" type="button" id="sb-public-check">'+icon("shield",16)+' Check Public Access</button>'+
-      '</div><div id="sb-public-result" style="margin-top:10px"></div></div>';
-  }
+    '</details></details>';
   return html+'</div>';
 }
 
@@ -2500,9 +2892,9 @@ async function processInspection(file){
       summary:"Total "+comments.length+" | New "+cmp.newCount+" | Existing "+cmp.existing+
         " | Updated "+cmp.updated+" | Closed "+cmp.missing+
         " | Unmatched panels "+unmatchedPanels().length});
-    setProcessing("Saving comments...");
+    setProcessing("Processing complete. Auto-saving Inspection Report to Supabase...");
     await saveState();
-    await sbSaveAfterChange(["inspection","history"]);
+    await sbSaveAfterChange(["inspection","history"],"Inspection Report");
     return {cmp:cmp,counts:counts};
 }
 
@@ -2615,9 +3007,9 @@ async function processMaster(file){
     recordUpload({type:"Master File",file:file.name,at:Date.now(),ok:true,
       summary:"Panels "+master.panelCount+" | Packed panels "+master.packingCount+
         " | WhatsApp numbers "+master.whatsappCount});
-    setProcessing("Saving Master File...");
+    setProcessing("Processing complete. Auto-saving Master File to Supabase...");
     await saveState();
-    await sbSaveAfterChange(["master","history"]);
+    await sbSaveAfterChange(["master","history"],"Master File");
     return master;
 }
 var uploadBusy=false;
@@ -2631,8 +3023,16 @@ function handleUpload(kind, file){
     uploadBusy=false; setProcessing(null);
     render();
     if(kind==="inspection") showUploadSummary(result);
-    else toast("Master File saved. Panels: "+result.panelCount.toLocaleString()+
-      ". You do not need to upload it every time.");
+    else if(sbKindState.master.mode==="saved")
+      toast("Master File auto-saved to Supabase - "+sbWhen(sbKindState.master.at)+
+        ". Panels: "+result.panelCount.toLocaleString()+
+        ". You do not need to upload it every time.");
+    else if(sbKindState.master.mode==="error")
+      toast("Master File processed, but auto-save to Supabase failed. "+
+        "Press Retry Auto-Save above.");
+    else toast("Master File saved on this device. Panels: "+
+      result.panelCount.toLocaleString()+
+      ". Login with your Supabase Admin account and it will auto-save.");
   }).catch(function(err){
     uploadBusy=false; setProcessing(null);
     recordUpload({type:kind==="inspection"?"Inspection Report":"Master File",
@@ -4087,8 +4487,8 @@ function uploadCard(kind){
   return '<div class="card upload-card"><h3>'+icon("upload",20)+
     (isInsp?"2. Inspection Report":"1. Master File (Panel Information)")+'</h3>'+
     '<p>'+(isInsp
-      ? "Upload the latest inspection Excel file. The <b>Inspection Report</b> sheet will be read. Upload this file every time you get a new report."
-      : "Upload the panel information Excel file (Panel Details with Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Bulid in, Label Leadman, Segment, Zone and Line; plus Packing Details and WhatsApp Details). The system will remember it in this browser — you do not need to upload it every time.")+'</p>'+
+      ? "Upload the latest inspection Excel file. The <b>Inspection Report</b> sheet will be read, then it <b>auto-saves to Supabase</b> - no extra button to press. Upload this file every time you get a new report."
+      : "Upload the panel information Excel file (Panel Details with Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Bulid in, Label Leadman, Segment, Zone and Line; plus Packing Details and WhatsApp Details). It <b>auto-saves to Supabase</b> after upload - you do not need to upload it every time.")+'</p>'+
     '<div class="drop" data-drop="'+kind+'"><div class="upload-actions">'+
       '<label><span class="btn '+(isInsp?"btn-primary":"btn-green")+'">'+icon("upload",17)+
       (isInsp?"Upload Inspection Report":"Upload Master File")+'</span>'+
@@ -4102,7 +4502,7 @@ function uploadCard(kind){
         (meta.source? ' · '+esc(meta.source) : '')+
         (isInsp? '<br>Total comments: '+meta.total
                : '<br>Panels: '+meta.panels+' &nbsp;|&nbsp; Packed: '+meta.packing+' &nbsp;|&nbsp; WhatsApp numbers: '+meta.whatsapp)
-      : 'Not uploaded yet.')+'</div></div>';
+      : 'Not uploaded yet.')+sbKindStatusHtml(kind)+'</div></div>';
 }
 function barRowsHtml(items,plain){
   items=items.filter(function(it){ return it.value>0; });
@@ -4291,7 +4691,7 @@ function dashboardHtml(){
       (isWorker()
         ? '<p>No comments yet. Please check again after the Admin uploads the latest report.</p>'
         : sbSessionActive()
-        ? '<p>Open the menu and press the upload symbol, then upload your two Excel files. The data will save in Supabase, and every logged-in user will see it. Public people will see nothing.</p>'
+        ? '<p>Open the menu and press the upload symbol, then upload your two Excel files. They auto-save to Supabase - no extra button - and every logged-in user will see the data. Public people will see nothing.</p>'
         : '<p>Open the menu and press the upload symbol, then upload your two Excel files.</p>')+
       '<div class="steps">'+
       '<div class="step"><b>1</b><h4>Upload Master File</h4><p>Panel Number, leadmen, Foreman, Bulid in, Zone and Line.</p></div>'+
@@ -4467,11 +4867,14 @@ function userBarHtml(){
 }
 function uploadsHtml(){
   var html='<h2 class="section-title" style="margin-top:4px">Upload Files</h2>'+
-    '<p class="section-sub">Upload the Master File once, and the Inspection Report every time you get a new report. '+
+    dataModeBannerHtml()+
+    '<p class="section-sub">Just upload the Excel file. After processing it '+
+    '<b>auto-saves to Supabase</b> - there is no Upload Data button to press. '+
+    'Upload the Master File once, and the Inspection Report every time you get a new report. '+
     (sbCanWriteData()
-      ? 'Uploaded data saves in <b>Supabase</b> - every logged-in user sees the same data, public people see nothing.</p>'
+      ? 'Every logged-in user sees the same data, public people see nothing.</p>'
       : supabaseConnected()
-      ? 'You are in local fallback: uploaded data stays on this device until you login with your Supabase Admin account.</p>'
+      ? 'You are in local fallback: uploaded data stays on this device and auto-saves when you login with your Supabase Admin account.</p>'
       : 'Local mode: uploaded data stays in this browser until Supabase is connected in Settings.</p>')+
     '<div class="grid upload-grid">'+uploadCard("master")+uploadCard("inspection")+'</div>';
   if(!window.XLSX)
@@ -4790,6 +5193,7 @@ function saveSmartColumns(){
     map[currentUser.username]=smartColumns.slice();
     localStorage.setItem(COLUMNS_KEY,JSON.stringify(map));
   }catch(e){}
+  scheduleSbSettingsSave();
 }
 /* Shown data: what shows on screen below for every searched panel.
    Chosen in Customize View, saved as this account's default.
@@ -4831,6 +5235,7 @@ function saveSmartViewFields(){
     map[currentUser.username]=smartViewFields.slice();
     localStorage.setItem(VIEW_KEY,JSON.stringify(map));
   }catch(e){}
+  scheduleSbSettingsSave();
 }
 function showViewField(id){
   var chosen=smartViewFields || smartViewDefault();
@@ -5863,7 +6268,8 @@ function settingsHtml(){
   var sbAdmin=!!(sbCfg && currentUser && currentUser.source==="supabase");
   return '<h2 class="section-title" style="margin-top:4px">Settings</h2>'+
   '<p class="section-sub">All settings sections are open below. Every selection you make '+
-  'is saved as your default for next time.</p>'+
+  'is saved as your default and auto-saves to Supabase (with your '+
+  'Supabase login), so it comes back on every device.</p>'+
   '<div class="grid settings-grid">'+
     '<div class="card settings-card">'+sHead("moon","Appearance - Dark / Light Mode")+
       '<p>Choose Dark Mode, Light Mode, or System (phone setting). '+
@@ -5917,7 +6323,7 @@ function settingsHtml(){
           'Dashboard Images and Settings stay hidden for him.</p>'+
           (sbAdmin? ""
             : '<div class="alert alert-warn">Login with your <b>Supabase Admin account</b> first '+
-              '(create it in Supabase User Accounts above, then logout and login). '+
+              '(create it in the Supabase card above, then logout and login). '+
               'After that you can add, see and delete Supabase users here.</div>')
         : '<p>Add a user for testing. Write his <b>Name</b> and <b>Role</b> - when he logs in, '+
           'his name and Role will show on his Dashboard, for example:<br>'+
@@ -6130,6 +6536,16 @@ function showUploadSummary(result){
     '<div class="alert '+(sum===total?"alert-ok":"alert-error")+'">'+
     (sum===total? "Total verified: all categories add up to "+total.toLocaleString()+"."
                 : "Warning: total is "+total+" but categories add up to "+sum+" (difference "+Math.abs(total-sum)+").")+'</div>'+
+    (sbKindState.inspection.mode==="saved"
+      ? '<div class="alert alert-ok">Auto-saved to Supabase - '+
+        sbWhen(sbKindState.inspection.at)+
+        '. All logged-in users will see this data.</div>'
+      : sbKindState.inspection.mode==="error"
+      ? '<div class="alert alert-error">Auto-save to Supabase failed - '+
+        sbWhen(sbKindState.inspection.at)+'. '+esc(sbKindState.inspection.msg)+
+        ' Close this and press Retry Auto-Save.</div>'
+      : '<div class="alert alert-warn">Saved on this device. Login with '+
+        'your Supabase Admin account and it will auto-save to Supabase.</div>')+
     '<table><tbody>'+CATEGORIES.map(function(c){
       return '<tr><td data-l="Category">'+c.name+'</td><td data-l="Comments"><b>'+counts[c.id].toLocaleString()+'</b></td></tr>';
     }).join("")+
@@ -6210,6 +6626,9 @@ function maybeNotifyReminders(){
 
 /* ---------------- events ---------------- */
 function bindAppEvents(){
+  document.querySelectorAll("[data-sb-retry]").forEach(function(b){
+    b.addEventListener("click",function(){ sbRetryAutoSave(); });
+  });
   document.querySelectorAll("[data-tab]").forEach(function(b){
     b.addEventListener("click",function(){ goTab(b.getAttribute("data-tab")); });
   });
@@ -6783,32 +7202,6 @@ function bindAppEvents(){
   if(sbRefresh) sbRefresh.addEventListener("click",function(){
     supabaseUsers=null; supabaseStatus=null; render();
   });
-  var sbPushBtn=$("#sb-push-data");
-  if(sbPushBtn) sbPushBtn.addEventListener("click",function(){
-    setProcessing("Uploading data to Supabase (secure online)...");
-    sbPushData().then(function(){
-      setProcessing(null);
-      supabaseStatus={ok:true,msg:"Data uploaded to Supabase. All logged-in users will see this data. Public people see nothing."};
-      render();
-    }).catch(function(err){
-      setProcessing(null);
-      supabaseStatus={ok:false,msg:"Upload to Supabase failed: "+err.message+
-        " Please check the SQL setup was run, then try again."};
-      render();
-    });
-  });
-  var sbPullBtn=$("#sb-pull-data");
-  if(sbPullBtn) sbPullBtn.addEventListener("click",function(){
-    sbSetPending(false); /* Admin asked for the Supabase copy on purpose */
-    setProcessing("Downloading latest data from Supabase...");
-    sbPullData().then(function(ok){
-      setProcessing(null);
-      supabaseStatus={ok:ok,msg:ok
-        ? "Latest data downloaded from Supabase."
-        : sbDataState.msg};
-      render();
-    });
-  });
   var sbCheckBtn=$("#sb-public-check");
   if(sbCheckBtn) sbCheckBtn.addEventListener("click",function(){
     var box=$("#sb-public-result");
@@ -7057,7 +7450,7 @@ function bindAppEvents(){
       reclassifyAll();
       return saveState();
     }).then(function(){
-      return sbSaveAfterChange(["inspection","master","history"]);
+      return sbSaveAfterChange(["inspection","master","history"],"Data");
     }).then(function(){ toast("Backup restored."); goTab("dashboard"); })
     .catch(function(err){ showMessage("Restore failed", esc(err.message)); });
   });
@@ -7082,7 +7475,7 @@ function bindAppEvents(){
           ranges:[{salesOrder:"",from:"",to:""}]};
         state.tab="dashboard"; closeModal(); render();
         toast("All data cleared.");
-        sbSaveAfterChange(["inspection","master","history"]);
+        sbSaveAfterChange(["inspection","master","history"],"Data");
       });
     });
   });

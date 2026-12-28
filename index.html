@@ -850,9 +850,10 @@ input,select,textarea{background:var(--card)}
    history are stored in Supabase tables protected by Row Level
    Security, so only logged-in users can read them and public people
    see no data. The Admin uploads the Excel files and the data saves
-   to Supabase; every logged-in user then sees the same data. Until
-   Supabase is connected in Settings, local accounts and data in this
-   browser are the fallback only, and the page clearly shows that.
+   to Supabase; every logged-in user then sees the same data. The
+   Digital-Book Supabase project (URL + anon key only) is built in, so
+   every device connects automatically. Local accounts and data in
+   this browser are the fallback only, and the page clearly shows that.
    ===================================================================== */
 
 var CATEGORIES = [
@@ -1369,20 +1370,26 @@ function logout(){
 
 
 /* ---------------- Supabase secure system (users + data) ----------------
-   Connected by the Admin himself: in Settings he enters his Supabase
-   Project URL + anon (publishable) key. No project keys and no report
-   data are written in this file. Passwords stay in Supabase Auth; the
+   Connected automatically: the Digital-Book Supabase Project URL and
+   anon (publishable) key below are the built-in default, so every
+   device connects without entering settings. The anon key is safe to
+   publish because Row Level Security protects the tables; no report
+   data is written in this file. In Settings the Admin can still test
+   the connection, change it on this device, or disconnect this
+   device. Passwords stay in Supabase Auth; the
    digital_book_profiles table stores only username, Name, Role and
    access (full = Admin, worker = other users with Worker rules).
    Inspection Report data, Master File data (with WhatsApp details),
    performance and history are stored in Supabase data tables with Row
    Level Security: only logged-in users added by the Admin can read,
    only the Admin can write, and public people (anon key, no login)
-   get no records at all. Until Supabase is connected, local accounts
-   and data in this browser are the fallback only, clearly shown on
-   the Dashboard. The local Admin account stays as fallback so the
-   Admin can always open Settings and fix the connection.
+   get no records at all. Local accounts and data in this browser are
+   the fallback only, clearly shown on the Dashboard. The local Admin
+   account stays as fallback so the Admin can always open Settings
+   and fix the connection.
    Never enter the service_role key. */
+var DEFAULT_SUPABASE_URL="https://htkgaqcybchgvobvylcs.supabase.co";
+var DEFAULT_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0a2dhcWN5YmNoZ3ZvYnZ5bGNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODA2MDcsImV4cCI6MjExNDA1NjYwN30.VprZ0muQ23Dm-VaJeEtYQbeEVBU7O3wxenl9VruyBnc";
 var SUPABASE_KEY="cms_supabase_v1", SUPABASE_SEEN_KEY="cms_supabase_seen_v1";
 var supabaseUsers=null, supabaseUsersLoading=false, supabaseStatus=null;
 var SUPABASE_SQL=[
@@ -1500,9 +1507,15 @@ var SUPABASE_SQL=[
 function supabaseConfig(){
   try{
     var c=JSON.parse(localStorage.getItem(SUPABASE_KEY)||"null");
+    /* The Admin disconnected Supabase on this device on purpose. */
+    if(c && c.disabled) return null;
+    /* A connection saved on this device in Settings wins. */
     if(c && c.url && c.anonKey) return c;
   }catch(e){}
-  return null;
+  /* Default: every device connects to Digital-Book automatically,
+     without entering the Project URL or anon key in Settings. */
+  return {url:DEFAULT_SUPABASE_URL,anonKey:DEFAULT_SUPABASE_ANON_KEY,
+    isDefault:true};
 }
 function supabaseConnected(){ return !!supabaseConfig(); }
 function supabaseSeen(){
@@ -1543,7 +1556,15 @@ function saveSupabaseConfig(url,key){
   supabaseUsers=null;
 }
 function clearSupabaseConfig(){
-  try{ localStorage.removeItem(SUPABASE_KEY); }catch(e){}
+  /* Remember the disconnect on this device, otherwise the built-in
+     default connection would switch itself straight back on. Saving
+     a connection again (Settings or login page) removes this flag. */
+  try{
+    localStorage.setItem(SUPABASE_KEY,JSON.stringify({disabled:true}));
+    /* Supabase was connected here (built-in default), so disconnecting
+       must not bring back the first-open local Admin setup screen. */
+    localStorage.setItem(SUPABASE_SEEN_KEY,"1");
+  }catch(e){}
   supabaseUsers=null; supabaseStatus=null;
 }
 function sbEmail(username){
@@ -1912,10 +1933,11 @@ function sbAuthHtml(cfg){
     '<form id="sb-connect-form">'+
       '<div class="field"><label for="sb-url">Supabase Project URL</label>'+
       '<input id="sb-url" autocomplete="off" placeholder="https://your-project.supabase.co" value="'+
-        esc(cfg? cfg.url : "")+'" required></div>'+
+        esc(cfg? cfg.url : DEFAULT_SUPABASE_URL)+'" required></div>'+
       '<div class="field"><label for="sb-key">Supabase anon (publishable) key</label>'+
       '<input id="sb-key" type="password" autocomplete="off" placeholder="'+
-        (cfg? "Saved key - leave blank to keep it" : "eyJ...")+'"></div>'+
+        (cfg? "Saved key - leave blank to keep it"
+            : "Leave blank for the Digital-Book default key")+'"></div>'+
       '<button class="btn btn-soft" type="submit" style="width:100%">Save and Test Connection</button>'+
     '</form>'+
     (cfg? '<button class="btn btn-ghost" type="button" id="sb-disconnect-login" '+
@@ -1924,7 +1946,8 @@ function sbAuthHtml(cfg){
 }
 function supabaseSettingsHtml(sHead){
   var cfg=supabaseConfig();
-  var masked=cfg? "Saved key ••••"+cfg.anonKey.slice(-4)+" - leave blank to keep it" : "eyJ...";
+  var masked=cfg? "Saved key ••••"+cfg.anonKey.slice(-4)+" - leave blank to keep it"
+    : "Leave blank for the Digital-Book default key";
   var html='<div class="card settings-card">'+
     sHead("database","Supabase Secure System (Users + Data)")+
     (supabaseStatus
@@ -1940,16 +1963,16 @@ function supabaseSettingsHtml(sHead){
     '<ol class="sb-steps">'+
       '<li>In Supabase, open your project. Go to <b>SQL Editor</b>, paste the SQL setup below, and press <b>Run</b> (one time only).</li>'+
       '<li>In <b>Authentication</b> settings, turn <b>OFF</b> "Confirm email".</li>'+
-      '<li>Copy <b>Project URL</b> and <b>anon (publishable) key</b> from Project Settings &gt; API. Never use the service_role key here.</li>'+
-      '<li>Save and test below, create your Supabase Admin account, then logout and login with it. After that, add users in <b>Add New User</b> - they will save in Supabase.</li>'+
+      '<li>The Digital-Book <b>Project URL</b> and <b>anon (publishable) key</b> are already built in below - you do not need to copy them. Never use the service_role key here.</li>'+
+      '<li>Press <b>Save and Test Connection</b> below, create your Supabase Admin account, then logout and login with it. After that, add users in <b>Add New User</b> - they will save in Supabase.</li>'+
       '<li>Upload the Master File and Inspection Report Excel files. The data will save in Supabase, and every logged-in user will see the same data. Public people will see no data.</li>'+
       '<li>Press <b>Check Public Access</b> below any time to confirm: without login, Supabase must return 0 records.</li>'+
-      '<li>On another phone/computer, open the login page, press "Connect Supabase on this device", and enter the same URL and anon key one time.</li>'+
+      '<li>On another phone/computer, just open the system and login with the Supabase username - it connects to Supabase automatically, nothing to enter.</li>'+
     '</ol>'+
     '<form id="sb-settings-form">'+
       '<div class="field"><label for="sb-set-url">Supabase Project URL</label>'+
       '<input id="sb-set-url" autocomplete="off" placeholder="https://your-project.supabase.co" value="'+
-        esc(cfg? cfg.url : "")+'" required></div>'+
+        esc(cfg? cfg.url : DEFAULT_SUPABASE_URL)+'" required></div>'+
       '<div class="field"><label for="sb-set-key">Supabase anon (publishable) key</label>'+
       '<input id="sb-set-key" type="password" autocomplete="off" placeholder="'+esc(masked)+'"></div>'+
       '<div class="sb-actions"><button class="btn btn-primary" type="submit">Save and Test Connection</button>'+
@@ -3910,8 +3933,10 @@ function render(){
 }
 function renderAuth(){
   var accounts=getAccounts(), sbCfg=supabaseConfig();
-  /* First-open setup only on a fresh device. Once Supabase was
-     connected here, login stays login - no new local Admin. */
+  /* First-open setup only on a fresh device with no connection.
+     Supabase is connected by default now, so login stays login -
+     no new local Admin. The existing local Admin account remains
+     the fallback for opening Settings. */
   var setup=!accounts.full && !sbCfg && !supabaseSeen();
   $("#app").innerHTML=
   '<main class="auth-wrap"><section class="card auth-card">'+
@@ -3954,6 +3979,7 @@ function renderAuth(){
     var url=cleanSupabaseUrl($("#sb-url").value);
     var key=cellStr($("#sb-key").value), old=supabaseConfig();
     if(!key && old) key=old.anonKey;
+    if(!key && url===DEFAULT_SUPABASE_URL) key=DEFAULT_SUPABASE_ANON_KEY;
     var err=validateSupabaseConfig(url,key);
     if(err){ authError(err); return; }
     saveSupabaseConfig(url,key);
@@ -6715,6 +6741,7 @@ function bindAppEvents(){
     var url=cleanSupabaseUrl($("#sb-set-url").value);
     var key=cellStr($("#sb-set-key").value), old=supabaseConfig();
     if(!key && old) key=old.anonKey;
+    if(!key && url===DEFAULT_SUPABASE_URL) key=DEFAULT_SUPABASE_ANON_KEY;
     var err=validateSupabaseConfig(url,key);
     if(err){ supabaseStatus={ok:false,msg:err}; render(); return; }
     saveSupabaseConfig(url,key);

@@ -910,6 +910,55 @@ input,select,textarea{background:var(--card)}
     justify-content:space-between;margin-left:0}
   .topbar-in .data-times{grid-area:3/1/4/4;margin:0 0 0 46px}
 }
+
+/* ===== Explained changes: dashboard toolbar, reminders bell,
+   trend graph, history buttons, compact Time/Date, report footer ===== */
+.dash-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:2px 0 14px}
+.dash-tools .dt-note{color:var(--muted);font-size:13px;font-weight:700}
+.dash-tools .spacer{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.bell-btn{position:relative;width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
+  border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.bell-btn:hover{border-color:#0891b2}
+.bell-btn .bell-count{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;
+  border-radius:999px;background:#c0392b;color:#fff;font-size:12px;font-weight:800;
+  display:grid;place-items:center;border:2px solid var(--card)}
+.trend-card{padding:18px;margin-bottom:16px}
+.trend-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trend-head h3{margin:0;font-size:18px}
+.trend-range{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.trend-range button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:999px;padding:7px 16px;font-weight:800;min-height:38px;cursor:pointer}
+.trend-range button[aria-pressed="true"]{background:linear-gradient(120deg,#2563eb,#0891b2);
+  color:#fff;border-color:transparent}
+.trend-legend{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.trend-chip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);
+  border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800;background:var(--card)}
+.trend-chip i{width:22px;height:4px;border-radius:99px;display:inline-block}
+.trend-chip .down{color:#0b7a55}.trend-chip .up{color:#b91c1c}
+.trend-svg{width:100%;height:auto;display:block}
+.hist-btns{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+.hist-btns button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:999px;padding:9px 17px;font-weight:800;min-height:42px;cursor:pointer}
+.hist-btns button[aria-pressed="true"]{background:linear-gradient(120deg,#2563eb,#0891b2);
+  color:#fff;border-color:transparent}
+.online-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#0e9f6e;
+  margin-right:7px;box-shadow:0 0 0 3px rgba(14,159,110,.22)}
+.offline-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#94a3b8;margin-right:7px}
+.rep-foot{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.rep-foot .rep-updated{margin-left:auto;text-align:right;font-weight:800;color:#33506e}
+.rep-table td.rep-when{white-space:nowrap;font-size:13px;line-height:1.35;padding:6px 8px!important}
+.rep-table td.rep-section{white-space:nowrap}
+.when-chip{white-space:nowrap}
+.when-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.when-row>span:first-child{color:var(--muted);font-weight:700;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+.topbar-in .top-user.dash-user{justify-content:flex-start;flex:0 1 auto}
+@media (max-width:640px){
+  .topbar-in .top-user.dash-user{grid-area:1/2;justify-content:flex-start;padding:0}
+  .topbar-in .top-user.dash-user+.data-times{grid-area:2/1/3/3;margin:0}
+  .dash-tools .dt-note{flex:1 1 100%}
+  .trend-card{padding:14px}
+  .rep-table td.rep-when{font-size:11px;padding:5px 4px!important}
+}
 </style>
 </head>
 <body>
@@ -950,6 +999,7 @@ var state = {
   comments: [], master: null, inspectionMeta: null, masterMeta: null,
   uploadHistory: [], commentHistory: {}, lastComparison: null,
   performanceLog: [], perfRange: {from:"",to:"",quick:"today"},
+  trendRange: "day", historyView: "logins", updateRequests: [],
   tab: "dashboard", showLimit: 100, menuOpen: false,
   selectedCharts: { leadmen:true, categories:true, defects:true, "bay-donut":true, "bay-factory":true, "bay-leadmen":true },
   filters: { q:"", category:"all", status:"all", leadman:"all", bay:"all", defect:"all", team:"all" },
@@ -1106,14 +1156,20 @@ function ageBandOf(c){
     }
   return {days:d,label:"",bg:"#fecaca",strong:"#b91c1c",rgb:[1,0.79,0.79]};
 }
-/* No day count is written with any date. The age only colours the
-   Time / Date box (see the colour legend). */
-function ageLegendHtml(cls){
-  return '<div class="age-legend '+(cls||"")+'"><span>Time / Date colour:</span>'+
-    AGE_BANDS.map(function(b){
-      return '<span class="lg" style="background:'+b.bg+'"><i style="background:'+
-        b.strong+'"></i>'+esc(b.label)+'</span>';
-    }).join("")+'</div>';
+/* No day count is written with any date, and no colour legend is
+   shown in any report. The age only colours the Time / Date box. */
+/* Professional footer for every report, bottom right corner:
+   who updated it, with the date and time it was generated. */
+function reportFooterText(){
+  var v=riyadhParts(Date.now());
+  return "Updated by Moaz \u00b7 "+v.day+" "+v.month+" "+v.year+
+    " at "+v.hour+":"+v.minute+" "+v.dayPeriod;
+}
+function drawReportFooter(ctx,W,y){
+  ctx.fillStyle="#33506e"; ctx.font="800 25px "+IMG_FONT;
+  ctx.textAlign="right";
+  ctx.fillText(reportFooterText(),W-48,y);
+  ctx.textAlign="left";
 }
 function locationBadgeText(c){
   var zone=panelZoneOf(c), line=panelLineOf(c), parts=[];
@@ -1137,6 +1193,8 @@ function groupReportComments(list){
       byKey[key]={panel:c.panel||"Panel not given",team:c.team||"",
         location:locationTextOf(c),locationBadge:locationBadgeText(c),
         inspection:inspectionTypeOf(c),
+        startingDate:cellStr(c.startingDate)||
+          (masterPanel(c.panel)? cellStr(masterPanel(c.panel).startingDate) : ""),
         inspector:inspectorOf(c),start:inspectionStartParts(c),comments:[]};
       groups.push(byKey[key]);
     }
@@ -1271,7 +1329,8 @@ function saveState(){
   var data={ comments:state.comments, master:masterForSave, inspectionMeta:state.inspectionMeta,
     masterMeta:state.masterMeta, uploadHistory:state.uploadHistory.slice(0,60),
     performanceLog:(state.performanceLog||[]).slice(-400),
-    commentHistory:state.commentHistory, lastComparison:state.lastComparison };
+    commentHistory:state.commentHistory, lastComparison:state.lastComparison,
+    updateRequests:(state.updateRequests||[]).slice(0,60) };
   return idbSet(STATE_KEY,data).catch(function(){
     try{ localStorage.setItem(STATE_KEY, JSON.stringify(data)); return true; }
     catch(e){ toast("Warning: data is too large to save in this browser. It will stay until you close this page."); return false; }
@@ -1280,7 +1339,7 @@ function saveState(){
 function loadState(){
   return idbGet(STATE_KEY).catch(function(){ return null; }).then(function(data){
     if(!data){ try{ data=JSON.parse(localStorage.getItem(STATE_KEY)||"null"); }catch(e){ data=null; } }
-    if(data){ ["comments","master","inspectionMeta","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison"]
+    if(data){ ["comments","master","inspectionMeta","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison","updateRequests"]
       .forEach(function(k){ if(data[k]!=null) state[k]=data[k]; });
       /* Older versions preloaded a report into the page code. That data
          is deleted on open (see start) - it must never stay on a device. */
@@ -1302,7 +1361,7 @@ var ACCOUNTS_KEY="cms_accounts_v1", SESSION_KEY="cms_session_v1",
 function loadPrefs(username){
   var base={theme:"system",searchMethod:"panels",selectedCharts:null,
     reminders:{backup:true,upload:true,oldComments:true,missingData:true,performance:true},
-    lastBackupAt:0,perfQuick:"today",perfFrom:"",perfTo:"",notified:{}};
+    lastBackupAt:0,perfQuick:"today",perfFrom:"",perfTo:"",notified:{},trendRange:"day"};
   try{
     var map=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");
     var saved=map[username||"_device"]||{};
@@ -1400,6 +1459,8 @@ function startSession(username,role,displayName,roleTitle,extra){
     state.filters.leadman=userPrefs.commentFilters.leadman||"all";
   }
   if(userPrefs.perfQuick) state.perfRange.quick=userPrefs.perfQuick;
+  if(["day","week","month"].indexOf(userPrefs.trendRange)>-1)
+    state.trendRange=userPrefs.trendRange;
   state.perfRange.from=userPrefs.perfFrom||"";
   state.perfRange.to=userPrefs.perfTo||"";
   try{ sessionStorage.setItem(SESSION_KEY,JSON.stringify(currentUser)); }catch(e){}
@@ -1431,6 +1492,7 @@ function restoreSession(){
   }catch(e){}
 }
 function logout(){
+  markLogoutRow();
   var wasSupabase=!!(currentUser && currentUser.source==="supabase");
   if(wasSupabase && currentUser.accessToken && supabaseConnected()){
     sbFetch("/auth/v1/logout",{method:"POST",token:currentUser.accessToken})
@@ -1598,6 +1660,61 @@ var SUPABASE_SQL=[
 "  with check (user_id = auth.uid() and public.digital_book_is_user());",
 "grant select on public.digital_book_user_settings to anon;",
 "grant select, insert, update, delete on public.digital_book_user_settings to authenticated;",
+"-- User login history + who is online now (one row per login).",
+"-- A user can add/update only his own row; the Admin can see all.",
+"create table if not exists public.digital_book_login_history (",
+"  id bigint generated always as identity primary key,",
+"  user_id uuid not null references auth.users(id) on delete cascade,",
+"  username text not null,",
+"  display_name text,",
+"  role_title text,",
+"  login_at timestamptz not null default now(),",
+"  last_seen_at timestamptz not null default now(),",
+"  logout_at timestamptz",
+");",
+"alter table public.digital_book_login_history enable row level security;",
+"drop policy if exists digital_book_login_history_select on public.digital_book_login_history;",
+"create policy digital_book_login_history_select on public.digital_book_login_history",
+"  for select to authenticated",
+"  using (user_id = auth.uid() or public.digital_book_is_admin());",
+"drop policy if exists digital_book_login_history_insert on public.digital_book_login_history;",
+"create policy digital_book_login_history_insert on public.digital_book_login_history",
+"  for insert to authenticated",
+"  with check (user_id = auth.uid() and public.digital_book_is_user());",
+"drop policy if exists digital_book_login_history_update on public.digital_book_login_history;",
+"create policy digital_book_login_history_update on public.digital_book_login_history",
+"  for update to authenticated",
+"  using (user_id = auth.uid())",
+"  with check (user_id = auth.uid());",
+"grant select on public.digital_book_login_history to anon;",
+"grant select, insert, update on public.digital_book_login_history to authenticated;",
+"-- Update requests: any logged-in user can request a fresh report",
+"-- update; the Admin sees every request and marks it done.",
+"create table if not exists public.digital_book_update_requests (",
+"  id bigint generated always as identity primary key,",
+"  user_id uuid not null references auth.users(id) on delete cascade,",
+"  username text not null,",
+"  display_name text,",
+"  requested_at timestamptz not null default now(),",
+"  status text not null default 'pending',",
+"  done_at timestamptz",
+");",
+"alter table public.digital_book_update_requests enable row level security;",
+"drop policy if exists digital_book_update_requests_select on public.digital_book_update_requests;",
+"create policy digital_book_update_requests_select on public.digital_book_update_requests",
+"  for select to authenticated",
+"  using (user_id = auth.uid() or public.digital_book_is_admin());",
+"drop policy if exists digital_book_update_requests_insert on public.digital_book_update_requests;",
+"create policy digital_book_update_requests_insert on public.digital_book_update_requests",
+"  for insert to authenticated",
+"  with check (user_id = auth.uid() and public.digital_book_is_user());",
+"drop policy if exists digital_book_update_requests_update on public.digital_book_update_requests;",
+"create policy digital_book_update_requests_update on public.digital_book_update_requests",
+"  for update to authenticated",
+"  using (public.digital_book_is_admin())",
+"  with check (public.digital_book_is_admin());",
+"grant select on public.digital_book_update_requests to anon;",
+"grant select, insert, update on public.digital_book_update_requests to authenticated;",
 "-- Public check: without login, every table above must return 0 rows."
 ].join("\n");
 function supabaseConfig(){
@@ -1742,7 +1859,8 @@ function sbTestConnection(){
   return sbFetch("/auth/v1/health").then(function(){
     var tables=["digital_book_profiles","digital_book_inspection",
       "digital_book_master","digital_book_history",
-      "digital_book_user_settings"];
+      "digital_book_user_settings","digital_book_login_history",
+      "digital_book_update_requests"];
     var missing=[], chain=Promise.resolve();
     tables.forEach(function(t){
       chain=chain.then(function(){
@@ -1797,6 +1915,8 @@ function validateSupabaseSession(){
     u.roleTitle=profile.role_title; u.role=profile.access_role;
     try{ sessionStorage.setItem(SESSION_KEY,JSON.stringify(u)); }catch(e){}
     if(changed && currentUser===u) render();
+    recordUserLogin(false);
+    loadActivity();
     sbPullData(); /* load the same secure data every logged-in user sees */
   })
   .catch(function(err){
@@ -1826,6 +1946,7 @@ var sbDataState={mode:"local",msg:"",at:0,label:""};
 var sbKindState={inspection:{mode:"none",msg:"",at:0},
   master:{mode:"none",msg:"",at:0}};
 var sbSettingsState={mode:"local",msg:"",at:0};
+var sbRemoteAt={}, sbLastCheckAt=0;
 var sbPulling=false, sbTokenPromise=null, sbSettingsTimer=null,
   sbLastPullAt=0,
   sbApplyingSettings=false;
@@ -1953,7 +2074,8 @@ function sbPayload(kind){
     masterMeta:state.masterMeta};
   return {uploadHistory:state.uploadHistory.slice(0,60),
     performanceLog:(state.performanceLog||[]).slice(-400),
-    commentHistory:state.commentHistory};
+    commentHistory:state.commentHistory,
+    updateRequests:(state.updateRequests||[]).slice(0,60)};
 }
 /* The one auto-save: called automatically after an Excel upload is
    processed (and after restore/clear). No button press is needed. */
@@ -2004,6 +2126,7 @@ function sbPushData(kinds,label,opts){
     return chain;
   }).then(function(){
     var at=Date.now();
+    kinds.forEach(function(k){ sbRemoteAt[k]=at+5000; });
     sbSetPending(false,kinds);
     sbSetKindState(kinds,"saved","Saved in Supabase.",at);
     var left=sbPendingKinds();
@@ -2032,6 +2155,7 @@ function wipeLocalDataCache(){
   state.inspectionMeta=null; state.masterMeta=null;
   state.uploadHistory=[]; state.performanceLog=[];
   state.commentHistory={}; state.lastComparison=null;
+  state.updateRequests=[];
   idbDel(STATE_KEY);
   try{ localStorage.removeItem(STATE_KEY); }catch(e){}
 }
@@ -2042,6 +2166,11 @@ function sbPullData(opts){
   opts=opts||{};
   if(!sbSessionActive() || sbPulling) return Promise.resolve(false);
   sbPulling=true; sbLastPullAt=Date.now();
+  var keepScroll=opts.preserveScroll? window.scrollY : null;
+  function restoreScroll(){
+    if(keepScroll!=null) requestAnimationFrame(function(){
+      window.scrollTo(0,keepScroll); });
+  }
   sbDataState={mode:"loading",at:Date.now(),label:"Data",msg:""};
   if(currentUser) render(); /* silent loading: no banner, only the
     updated-data icon in the top corner shows Updating */
@@ -2117,6 +2246,10 @@ function sbPullData(opts){
         });
       }
     }
+    ["inspection","master","history"].forEach(function(kind){
+      if(rows[kind] && rows[kind].updated_at)
+        sbRemoteAt[kind]=Date.parse(rows[kind].updated_at)||0;
+    });
     var insp=rows.inspection && rows.inspection.payload;
     state.comments=insp? (insp.comments||[]) : [];
     state.inspectionMeta=insp? (insp.inspectionMeta||null) : null;
@@ -2128,6 +2261,7 @@ function sbPullData(opts){
     state.uploadHistory=hist? (hist.uploadHistory||[]) : [];
     state.performanceLog=hist? (hist.performanceLog||[]) : [];
     state.commentHistory=hist? (hist.commentHistory||{}) : {};
+    state.updateRequests=hist? (hist.updateRequests||[]) : [];
     fixStoredMasterLocations();
     if(state.comments.length) reclassifyAll();
     ["inspection","master"].forEach(function(kind){
@@ -2140,8 +2274,14 @@ function sbPullData(opts){
     sbDataState={mode:"online",at:Date.now(),label:"Data",
       msg:"Data loaded automatically from Supabase."+
         (isFull()? " Uploading an Excel file auto-saves it back to Supabase." : "")};
-    if(opts.toast) toast("Data loaded from Supabase.");
-    return saveState().then(function(){ render(); return true; });
+    if(opts.autoNew)
+      toast("New report updated: "+
+        fmtDataDateTime(state.inspectionMeta? state.inspectionMeta.at : null)+".");
+    else if(opts.toast) toast("Data loaded from Supabase.");
+    return saveState().then(function(){
+      render(); restoreScroll();
+      loadActivity(true);
+      return true; });
   }).catch(function(err){
     sbPulling=false;
     sbDataState={mode:"error",at:Date.now(),label:"Data",
@@ -2220,6 +2360,232 @@ function sbRetryBtnHtml(){
   return '<button type="button" class="btn btn-primary btn-sm sb-retry" '+
     'data-sb-retry>'+icon("upload",15)+' Retry Auto-Save</button>';
 }
+
+/* ---------------- user login history, online now, update requests ----
+   One login-history row per login in Supabase: user name, login date
+   and time, and last-seen time (updated every minute while the page
+   is open), so History can show who is online now. Update requests
+   are saved in Supabase too, so the Admin sees who asked for a fresh
+   report update and when. If the two new tables are not created yet
+   (one-time SQL setup in Settings > Advanced), the page says so
+   clearly and an Admin update request still saves in History data. */
+var SB_LOGIN_TABLE="digital_book_login_history";
+var SB_REQUEST_TABLE="digital_book_update_requests";
+var activityState={logins:[],requests:[],loaded:false,loading:false,
+  setup:false,error:"",rowId:null,recordedFor:""};
+function sbTableMissing(err,table){
+  return !!(err && (err.status===404 ||
+    (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")) ||
+    (table && new RegExp(table).test(err.message||""))));
+}
+function recordUserLogin(freshLogin){
+  if(!sbSessionActive() || !currentUser.supabaseId) return;
+  var key=currentUser.supabaseId;
+  if(activityState.recordedFor===key && activityState.rowId) return;
+  try{
+    var saved=JSON.parse(sessionStorage.getItem("cms_login_row_v1")||"null");
+    if(!freshLogin && saved && saved.userId===key && saved.rowId){
+      activityState.rowId=saved.rowId; activityState.recordedFor=key;
+      touchLoginRow(); return;
+    }
+  }catch(e){}
+  activityState.recordedFor=key;
+  var u=currentUser;
+  sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_LOGIN_TABLE,{method:"POST",token:token,
+      prefer:"return=representation",
+      body:{user_id:u.supabaseId,username:u.username,
+        display_name:displayNameOf(u),role_title:roleTitleOf(u)}});
+  }).then(function(rows){
+    if(rows && rows[0] && currentUser===u){
+      activityState.rowId=rows[0].id;
+      try{ sessionStorage.setItem("cms_login_row_v1",
+        JSON.stringify({userId:key,rowId:rows[0].id})); }catch(e){}
+    }
+  }).catch(function(err){
+    if(sbTableMissing(err,SB_LOGIN_TABLE)) activityState.setup=true;
+  });
+}
+function touchLoginRow(){
+  if(!sbSessionActive() || !activityState.rowId) return;
+  if(document.visibilityState && document.visibilityState!=="visible") return;
+  var id=activityState.rowId;
+  sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_LOGIN_TABLE+"?id=eq."+
+      encodeURIComponent(id),{method:"PATCH",token:token,
+      prefer:"return=minimal",
+      body:{last_seen_at:new Date().toISOString()}});
+  }).catch(function(){});
+}
+function markLogoutRow(){
+  if(!sbSessionActive() || !activityState.rowId) return Promise.resolve();
+  var id=activityState.rowId, token=currentUser.accessToken;
+  activityState.rowId=null; activityState.recordedFor="";
+  try{ sessionStorage.removeItem("cms_login_row_v1"); }catch(e){}
+  if(!token) return Promise.resolve();
+  return sbFetch("/rest/v1/"+SB_LOGIN_TABLE+"?id=eq."+
+    encodeURIComponent(id),{method:"PATCH",token:token,
+    prefer:"return=minimal",
+    body:{last_seen_at:new Date().toISOString(),
+      logout_at:new Date().toISOString()}}).catch(function(){});
+}
+function loadActivity(force){
+  if(!sbSessionActive() || activityState.loading) return Promise.resolve(false);
+  if(activityState.loaded && !force) return Promise.resolve(true);
+  activityState.loading=true;
+  return sbEnsureFreshToken().then(function(token){
+    return Promise.all([
+      sbFetch("/rest/v1/"+SB_LOGIN_TABLE+
+        "?select=*&order=login_at.desc&limit=120",{token:token}),
+      sbFetch("/rest/v1/"+SB_REQUEST_TABLE+
+        "?select=*&order=requested_at.desc&limit=60",{token:token})
+    ]);
+  }).then(function(all){
+    activityState.logins=all[0]||[];
+    activityState.requests=all[1]||[];
+    activityState.loaded=true; activityState.setup=false;
+    activityState.error=""; activityState.loading=false;
+    if(currentUser) render();
+    return true;
+  }).catch(function(err){
+    activityState.loading=false; activityState.loaded=true;
+    activityState.setup=sbTableMissing(err,SB_LOGIN_TABLE) ||
+      sbTableMissing(err,SB_REQUEST_TABLE);
+    activityState.error=activityState.setup? "" : err.message;
+    if(currentUser) render();
+    return false;
+  });
+}
+function isOnlineRow(row){
+  if(!row || row.logout_at) return false;
+  var seen=Date.parse(row.last_seen_at||row.login_at||"")||0;
+  return Date.now()-seen<3*60000;
+}
+function onlineUsers(){
+  var seen={}, out=[];
+  (activityState.logins||[]).forEach(function(r){
+    if(seen[r.username]) return;
+    seen[r.username]=true;
+    if(isOnlineRow(r)) out.push(r);
+  });
+  return out;
+}
+/* A request is done when it is marked done, or when a newer
+   Inspection Report arrived after the request time. */
+function requestIsDone(r){
+  if(r.status==="done" || r.done_at) return true;
+  var at=Date.parse(r.requested_at||"")||r.at||0;
+  return !!(state.inspectionMeta && state.inspectionMeta.at>at && at);
+}
+function allUpdateRequests(){
+  var rows=(activityState.requests||[]).slice();
+  (state.updateRequests||[]).forEach(function(r){
+    rows.push({id:r.id||("local-"+r.at),username:r.username,
+      display_name:r.displayName,requested_at:new Date(r.at).toISOString(),
+      status:r.status||"pending",done_at:r.doneAt?
+        new Date(r.doneAt).toISOString() : null,local:true});
+  });
+  return rows.sort(function(a,b){
+    return (Date.parse(b.requested_at)||0)-(Date.parse(a.requested_at)||0); });
+}
+function pendingUpdateRequest(){
+  return allUpdateRequests().filter(function(r){
+    return !requestIsDone(r); })[0]||null;
+}
+function requestReportUpdate(){
+  var pending=pendingUpdateRequest();
+  if(pending){
+    toast("Update already requested by "+
+      (pending.display_name||pending.username)+" at "+
+      fmtDataDateTime(Date.parse(pending.requested_at))+
+      ". Please wait for the new report.");
+    return;
+  }
+  if(!sbSessionActive()){
+    toast("Login with your Supabase account first, then press Request Update.");
+    return;
+  }
+  var u=currentUser;
+  sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_REQUEST_TABLE,{method:"POST",token:token,
+      prefer:"return=representation",
+      body:{user_id:u.supabaseId,username:u.username,
+        display_name:displayNameOf(u)}});
+  }).then(function(rows){
+    if(rows && rows[0]) activityState.requests.unshift(rows[0]);
+    activityState.loaded=true;
+    render();
+    toast("Update requested. The Admin can see your request in History.");
+  }).catch(function(err){
+    if(sbTableMissing(err,SB_REQUEST_TABLE)){
+      activityState.setup=true;
+      if(isFull()){
+        /* Tables not created yet: an Admin request still saves in
+           the shared History data, so it is not lost. */
+        state.updateRequests.unshift({at:Date.now(),username:u.username,
+          displayName:displayNameOf(u),status:"pending"});
+        state.updateRequests=state.updateRequests.slice(0,60);
+        saveState();
+        sbSaveAfterChange(["history"],"History");
+        render();
+        toast("Update requested and saved. One-time setup: run the SQL setup in Settings > Advanced so every user can request updates.");
+      } else {
+        render();
+        toast("Update request could not save yet. Please ask the Admin to run the one-time SQL setup in Settings > Advanced.");
+      }
+      return;
+    }
+    toast("Update request could not save: "+err.message);
+  });
+}
+function completePendingUpdateRequests(){
+  var changed=false;
+  (state.updateRequests||[]).forEach(function(r){
+    if(r.status!=="done"){ r.status="done"; r.doneAt=Date.now(); changed=true; }
+  });
+  (activityState.requests||[]).forEach(function(r){
+    if(r.status!=="done" && !r.done_at){
+      r.status="done"; r.done_at=new Date().toISOString();
+      if(sbSessionActive() && isFull()){
+        sbEnsureFreshToken().then(function(token){
+          return sbFetch("/rest/v1/"+SB_REQUEST_TABLE+"?id=eq."+
+            encodeURIComponent(r.id),{method:"PATCH",token:token,
+            prefer:"return=minimal",
+            body:{status:"done",done_at:r.done_at}});
+        }).catch(function(){});
+      }
+    }
+  });
+  return changed;
+}
+function markUpdateRequestDone(id){
+  var row=allUpdateRequests().filter(function(r){
+    return String(r.id)===String(id); })[0];
+  if(!row) return;
+  if(row.local){
+    (state.updateRequests||[]).forEach(function(r){
+      if(String(r.id||("local-"+r.at))===String(id)){
+        r.status="done"; r.doneAt=Date.now(); }
+    });
+    saveState(); sbSaveAfterChange(["history"],"History");
+    render(); toast("Update request marked done."); return;
+  }
+  sbEnsureFreshToken().then(function(token){
+    return sbFetch("/rest/v1/"+SB_REQUEST_TABLE+"?id=eq."+
+      encodeURIComponent(id),{method:"PATCH",token:token,
+      prefer:"return=minimal",
+      body:{status:"done",done_at:new Date().toISOString()}});
+  }).then(function(){
+    activityState.requests.forEach(function(r){
+      if(String(r.id)===String(id)){
+        r.status="done"; r.done_at=new Date().toISOString(); }
+    });
+    render(); toast("Update request marked done.");
+  }).catch(function(err){
+    toast("Could not mark done: "+err.message);
+  });
+}
+
 /* Per-file Supabase status line for the Upload cards. */
 function sbKindStatusHtml(kind){
   var st=sbKindState[kind]||{mode:"none",msg:"",at:0};
@@ -2336,6 +2702,8 @@ function applySbSettings(payload){
       if(userPrefs.perfQuick) state.perfRange.quick=userPrefs.perfQuick;
       state.perfRange.from=userPrefs.perfFrom||"";
       state.perfRange.to=userPrefs.perfTo||"";
+      if(["day","week","month"].indexOf(userPrefs.trendRange)>-1)
+        state.trendRange=userPrefs.trendRange;
     }
     if(Array.isArray(payload.smartColumns) && payload.smartColumns.length){
       var cols=payload.smartColumns.filter(function(id){
@@ -2396,7 +2764,8 @@ function sbLoadUserSettings(){
    like a public person. Secure result = 0 records from every table. */
 function sbPublicCheck(){
   var tables=["digital_book_profiles",SB_DATA_TABLES.inspection,
-    SB_DATA_TABLES.master,SB_DATA_TABLES.history,SB_SETTINGS_TABLE];
+    SB_DATA_TABLES.master,SB_DATA_TABLES.history,SB_SETTINGS_TABLE,
+    "digital_book_login_history","digital_book_update_requests"];
   var results=[], chain=Promise.resolve();
   tables.forEach(function(t){
     chain=chain.then(function(){
@@ -2502,6 +2871,7 @@ function supabaseSettingsHtml(sHead){
         '<li>Inspection Report data - auto-saves on upload</li>'+
         '<li>Master File data, with WhatsApp details - auto-saves on upload</li>'+
         '<li>History and Performance - in Supabase</li>'+
+        '<li>User login history, online users and update requests - in Supabase</li>'+
         '<li>Your settings - auto-save to Supabase, auto-load on login</li>'+
         '</ul>'+
         '<p class="note">Row Level Security is ON for every table: only '+
@@ -2608,7 +2978,7 @@ var INSPECTION_FIELDS={
 };
 /* Master File "P D L.xlsx", Panel Details (new structure):
    Panel Number | Wiring Leadman | Assembly Leadman | Foreman |
-   Bulid in | Label Leadman | Segment | Zone | Line
+   Starting Date | Bulid in | Label Leadman | Segment | Zone | Line
    "Bulid in" (also accepted as "Build in") holds the Bay value
    (Bay-1/Bay-2/Bay-3/Bay-5/Jordan); Segment (the old "Panel Type"
    column, still accepted) holds OGP/BII/UTL;
@@ -2622,6 +2992,7 @@ var PANEL_FIELDS={
   wiring:["wiringleadman","wiringleader","wiringhead","wiringteamleader"],
   assembly:["assemblyleadman","assemblyleader","assemblyhead","assemblyteamleader"],
   foreman:["foreman","foremanname","forman","formanname"],
+  startingDate:["startingdate","startdate","panelstartingdate","starteddate"],
   label:["labelleadman","labelleader","labelhead","labelteamleader"],
   bay:["bay","bayno","baynumber"],
   buildIn:["bulidin","buildin","bulid","build"],
@@ -2737,6 +3108,7 @@ function panelInfoFromRow(o){
   var zone=zoneLineValue(o.zone), line=zoneLineValue(o.line);
   return {panel:cellStr(o.panel),wiring:cellStr(o.wiring),assembly:cellStr(o.assembly),
     foreman:cellStr(o.foreman),
+    startingDate:fmtDateVal(o.startingDate),
     label:cellStr(o.label),bay:loc,location:loc,buildIn:cellStr(o.buildIn),
     segment:cellStr(o.segment)||cellStr(o.panelType),
     panelType:cellStr(o.segment)||cellStr(o.panelType),
@@ -2755,6 +3127,7 @@ function fixStoredMasterLocations(){
     info.zone=(zone==="-"? "" : zone);
     info.line=(line==="-"? "" : line);
     if(info.foreman==null) info.foreman="";
+    if(info.startingDate==null) info.startingDate="";
     if(!cellStr(info.segment) && cellStr(info.panelType)) info.segment=cellStr(info.panelType);
     if(!cellStr(info.segment) && /^(OGP|BII|UTL)$/i.test(cellStr(info.dataType)))
       info.segment=cellStr(info.dataType);
@@ -2850,6 +3223,7 @@ function enrich(c){
   c.line=info? (zoneLineValue(info.line)==="-"? "" : zoneLineValue(info.line)) : "";
   c.segmentManager=info? (info.segmentManager||"") : "";
   c.foreman=info? (info.foreman||"") : "";
+  c.startingDate=info? (info.startingDate||"") : "";
   c.packingDate=packingDateOf(c.panel);
   c.code=defectCodeOf(c.defectCode);
   c.category=classify(c);
@@ -2936,11 +3310,32 @@ function isClosedStatus(c){
   var st=cellStr(c && c.commentStatus).toLowerCase();
   return w.indexOf("closed")>-1 || st==="closed";
 }
+/* Up/Down graph counts for one report snapshot:
+   Production = Open/Reopened with defect code WF, AF, LF or MI.
+   Other Departments = Open/Reopened with any other defect code.
+   Ready for QC Review = that workflow status only (Open/Reopened
+   comments never count here, and Ready comments never count in
+   Production / Other Departments). */
+function trendCountsOf(list){
+  var t={production:0,other:0,ready:0};
+  (list||[]).forEach(function(c){
+    var w=cellStr(c.workflowStatus).toLowerCase();
+    if(w.indexOf("ready for qc review")>-1){ t.ready++; return; }
+    var isOpen=(w.indexOf("reopen")>-1 || w.indexOf("open")>-1) &&
+      w.indexOf("closed")===-1;
+    if(!isOpen) return;
+    var code=defectCodeOf(c.defectCode);
+    if(["WF","AF","LF","MI"].indexOf(code)>-1) t.production++;
+    else t.other++;
+  });
+  return t;
+}
 function performanceBaseline(){
   if(!state.inspectionMeta) return null;
   return {at:state.inspectionMeta.at,date:riyadhDateKey(state.inspectionMeta.at),
     file:state.inspectionMeta.file,baseline:true,before:0,
     after:state.comments.length,newCount:0,closed:0,ready:0,reopened:0,
+    trend:trendCountsOf(state.comments),
     leadmen:{}};
 }
 function performanceEvents(){
@@ -2995,7 +3390,8 @@ async function processInspection(file){
       newCount:0,existing:0,updated:0,missing:0,missingList:[],duplicates:duplicates,first:isFirst};
     var perf={at:cmp.at,date:riyadhDateKey(cmp.at),file:file.name,
       baseline:isFirst,before:prevList.length,after:comments.length,
-      newCount:0,closed:0,ready:0,reopened:0,leadmen:{}};
+      newCount:0,closed:0,ready:0,reopened:0,
+      trend:trendCountsOf(comments),leadmen:{}};
     var nowIds={};
     comments.forEach(function(c){
       var old=c.commentId? prev[c.commentId] : null;
@@ -3045,6 +3441,7 @@ async function processInspection(file){
     state.performanceLog.push(perf);
     state.performanceLog=state.performanceLog.slice(-400);
     state.inspectionMeta={file:file.name,at:Date.now(),sheet:sheetName,total:comments.length};
+    completePendingUpdateRequests(); /* new report = request done */
     state.lastComparison=cmp;
     var counts=categoryCounts();
     recordUpload({type:"Inspection Report",file:file.name,at:Date.now(),ok:true,
@@ -3159,7 +3556,7 @@ async function processMaster(file){
     master.whatsappCount=Object.keys(master.whatsapp).length;
 
     if(!master.panelCount && !master.packingCount)
-      throw new Error("No panel information was found. Please upload the Master File with a Panel Details sheet (Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Bulid in, Label Leadman, Segment, Zone, Line). Your old data is safe.");
+      throw new Error("No panel information was found. Please upload the Master File with a Panel Details sheet (Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Starting Date, Bulid in, Label Leadman, Segment, Zone, Line). Your old data is safe.");
 
     state.master=master;
     state.masterMeta={file:file.name,at:Date.now(),panels:master.panelCount,
@@ -3741,7 +4138,7 @@ function drawChartsCanvas(){
   var heights=defs.map(function(d){
     if(d.kind) return bayCanvasHeight(d.kind,W-112)+36;
     return 74+(d.legend?46:0)+Math.max(1,d.items.length)*rowH+30; });
-  var H=y+heights.reduce(function(a,b){return a+b;},0)+30;
+  var H=y+heights.reduce(function(a,b){return a+b;},0)+86;
   var made=scaledCanvas(W,H), canvas=made.canvas, ctx=made.ctx;
   ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
   drawReportHeader(ctx,W,"Dashboard","",
@@ -3771,6 +4168,7 @@ function drawChartsCanvas(){
     if(di<defs.length-1){ ctx.strokeStyle="#d8e2ea"; ctx.lineWidth=2;
       ctx.beginPath(); ctx.moveTo(56,y-14); ctx.lineTo(W-56,y-14); ctx.stroke(); }
   });
+  drawReportFooter(ctx,W,H-34);
   return canvas;
 }
 function leadmanReportComments(group,dept){
@@ -3788,7 +4186,7 @@ function deptHeading(group,dept,list){
   return types.length===1? types[0]+" Comments" : "Pending Comments";
 }
 
-function drawLeadmanCanvas(group,dept,rep){
+function drawLeadmanCanvas(group,dept,rep,partList,partLabel){
   /* Crystal-clear grouped report, made to share to many people:
      Panel Number, then Inspection badge (Final / In-Process /
      Packing), then Zone/Line badge only if location is there,
@@ -3797,7 +4195,7 @@ function drawLeadmanCanvas(group,dept,rep){
      under every panel the heading Section | Comment Details |
      Time / Date. Hard black lines, bold comment text, and the
      Time / Date box coloured by comment age. Full HD (2x). */
-  var list=rep? rep.comments : leadmanReportComments(group,dept);
+  var list=partList || (rep? rep.comments : leadmanReportComments(group,dept));
   var W=1600, left=48, right=W-48, avail=right-left;
   var measure=makeCanvas(10,10).getContext("2d");
   function textW(text,size,weight){
@@ -3805,11 +4203,11 @@ function drawLeadmanCanvas(group,dept,rep){
     return measure.measureText(cellStr(text)).width;
   }
   var defs=[
-    {t:"Section",size:29,weight:"800",min:150,max:240,
+    {t:"Section",size:29,weight:"800",min:118,max:190,
      val:function(c){ return cellStr(c.section)||"-"; }},
     {t:"Comment Details",size:30,weight:"800",min:520,max:avail,flex:true,
      val:function(c){ return commentDetailOf(c); }},
-    {t:"Time / Date",size:27,weight:"800",min:230,max:310,
+    {t:"Time / Date",size:27,weight:"800",min:196,max:248,
      val:function(c){ var p=commentWhenParts(c);
        return p.time&&p.date&&p.time!==p.date? (p.time.length>p.date.length?p.time:p.date) : (p.date||p.time); }}
   ];
@@ -3818,7 +4216,7 @@ function drawLeadmanCanvas(group,dept,rep){
     if(!col.flex) list.forEach(function(c){
       need=Math.max(need,textW(col.val(c),col.size,col.weight));
     });
-    col.w=Math.max(col.min,Math.min(col.max,Math.ceil(need)+40));
+    col.w=Math.max(col.min,Math.min(col.max,Math.ceil(need)+28));
   });
   var fixed=defs.reduce(function(sum,c){ return sum+(c.flex?0:c.w); },0);
   defs.filter(function(c){return c.flex;})[0].w=avail-fixed;
@@ -3826,7 +4224,7 @@ function drawLeadmanCanvas(group,dept,rep){
   cols.forEach(function(col){ col.x=cx; cx+=col.w; });
   function wrapCol(text,col){
     measure.font=col.weight+" "+col.size+"px "+IMG_FONT;
-    return wrapLines(measure,text,col.w-30);
+    return wrapLines(measure,text,col.w-26);
   }
   var sections=[], cur=null;
   list.forEach(function(c){
@@ -3844,43 +4242,28 @@ function drawLeadmanCanvas(group,dept,rep){
         var cells=[wrapCol(cols[0].val(c),cols[0]),
           wrapCol(cols[1].val(c),cols[1]),whenLines];
         var lines=Math.max.apply(null,cells.map(function(x){return x.length;}));
-        return {c:c,cells:cells,h:Math.max(96,lines*42+34)};
+        return {c:c,cells:cells,h:Math.max(82,lines*38+24)};
       });
       return {g:g,rows:rows,headH:HEAD_H};
     });
   });
-  var LEGEND_H=list.length? 66 : 0;
-  var H=236+40+LEGEND_H+sections.reduce(function(sum,sec){
+  var H=236+40+sections.reduce(function(sum,sec){
     return sum+(multiSection?76:0)+sec.groups.reduce(function(a,gr){
       return a+gr.headH+TABLE_HEAD_H+gr.rows.reduce(function(x,r){return x+r.h;},0);
     },0)+30;
-  },0)+70;
+  },0)+104;
   var made=scaledCanvas(W,Math.max(H,520)), canvas=made.canvas, ctx=made.ctx;
   ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,Math.max(H,520));
   drawReportHeader(ctx,W,rep? rep.title : group.name,
     rep? rep.subtitle : deptHeading(group,dept,list),
     ["Pending Comments: "+list.length,
-     "Panels: "+reportPanelCount(list),
-     "Inspection Report updated: "+reportDateTime()]);
+     "Panels: "+reportPanelCount(list)]
+     .concat(partLabel? [partLabel] : [])
+     .concat(["Inspection Report updated: "+reportDateTime()]));
   var y=236+40;
   if(!list.length){ ctx.fillStyle="#5d7182"; ctx.font="700 34px "+IMG_FONT;
-    ctx.fillText("No pending comments.",left,y+44); return canvas; }
-  /* age colour legend */
-  ctx.fillStyle="#0b1b33"; ctx.font="800 25px "+IMG_FONT;
-  ctx.fillText("Time / Date colour:",left,y+34);
-  var lx=left+ctx.measureText("Time / Date colour:").width+18;
-  AGE_BANDS.forEach(function(b){
-    ctx.font="800 23px "+IMG_FONT;
-    var w=ctx.measureText(b.label).width+58;
-    if(lx+w>right) return;
-    ctx.fillStyle=b.bg; rr(ctx,lx,y+4,w,42,21); ctx.fill();
-    ctx.strokeStyle="#000000"; ctx.lineWidth=2.5; rr(ctx,lx,y+4,w,42,21); ctx.stroke();
-    ctx.fillStyle=b.strong; rr(ctx,lx+14,y+16,18,18,5); ctx.fill();
-    ctx.strokeStyle="#000000"; ctx.lineWidth=2; rr(ctx,lx+14,y+16,18,18,5); ctx.stroke();
-    ctx.fillStyle="#0b1b33"; ctx.fillText(b.label,lx+42,y+34);
-    lx+=w+12;
-  });
-  y+=LEGEND_H;
+    ctx.fillText("No pending comments.",left,y+44);
+    drawReportFooter(ctx,W,Math.max(H,520)-34); return canvas; }
   function badge(x,yy,text,bg){
     ctx.font="800 26px "+IMG_FONT;
     var w=ctx.measureText(text).width+40;
@@ -3934,7 +4317,8 @@ function drawLeadmanCanvas(group,dept,rep){
       ctx.fillText(countText,right-cw+2,y+50);
       ctx.font="700 28px "+IMG_FONT; ctx.fillStyle="#33506e";
       var meta="Inspector Name: "+g.inspector+
-        "    ·    Inspection Time: "+g.start.time+"  |  Date: "+g.start.date;
+        "    ·    Inspection Time: "+g.start.time+"  |  Date: "+g.start.date+
+        (g.startingDate? "    ·    Starting Date: "+g.startingDate : "");
       var metaSize=28;
       while(ctx.measureText(meta).width>avail-44 && metaSize>20){
         metaSize-=1; ctx.font="700 "+metaSize+"px "+IMG_FONT;
@@ -3961,7 +4345,7 @@ function drawLeadmanCanvas(group,dept,rep){
             if(ci===1){ ctx.fillStyle="#000000"; ctx.font="800 30px "+IMG_FONT; }
             else if(ci===0){ ctx.fillStyle="#0b1b33"; ctx.font="800 29px "+IMG_FONT; }
             else { ctx.fillStyle="#0b1b33"; ctx.font="800 27px "+IMG_FONT; }
-            ctx.fillText(l,cols[ci].x+15,y+48+li*42);
+            ctx.fillText(l,cols[ci].x+13,y+42+li*38);
           });
         });
         ctx.strokeStyle="#000000"; ctx.lineWidth=2.5;
@@ -3978,6 +4362,7 @@ function drawLeadmanCanvas(group,dept,rep){
   });
   ctx.fillStyle="#33506e"; ctx.font="700 27px "+IMG_FONT;
   ctx.fillText("Please close these comments and update. Thank you.",left,y+34);
+  drawReportFooter(ctx,W,y+72);
   return canvas;
 }
 function downloadCanvas(canvas,name){
@@ -4053,7 +4438,7 @@ function pdfFromStreams(streams,pageW,pageH){
 }
 function buildLeadmanPdf(group,dept,rep){
   var list=rep? rep.comments : leadmanReportComments(group,dept);
-  var pageW=595,pageH=842,margin=36,top=168,bottom=46;
+  var pageW=595,pageH=842,margin=36,top=128,bottom=58;
   /* Same crystal-clear design as the picture: Panel Number first,
      then the inspection badge, then the Zone/Line badge (only when
      location is there), inspector + inspection time/date next line,
@@ -4061,9 +4446,9 @@ function buildLeadmanPdf(group,dept,rep){
      panel, hard black lines, bold comments, age-coloured Time/Date. */
   var usable=pageW-margin*2;
   var colDefs=[
-    {t:"Section",w:70},
-    {t:"Comment Details",w:usable-70-104,flex:true},
-    {t:"Time / Date",w:104}
+    {t:"Section",w:58},
+    {t:"Comment Details",w:usable-58-88,flex:true},
+    {t:"Time / Date",w:88}
   ];
   var cols=[], colX=margin;
   colDefs.forEach(function(col){ col.x=colX; colX+=col.w; cols.push(col); });
@@ -4087,7 +4472,7 @@ function buildLeadmanPdf(group,dept,rep){
         var cells=[pdfWrap(cellStr(c.section)||"-",wrapChars(cols[0],true)),
           pdfWrap(commentDetailOf(c),wrapChars(cols[1],true)),when];
         var maxLines=Math.max.apply(null,cells.map(function(x){return x.length;}));
-        blocks.push({kind:"row",c:c,cells:cells,h:Math.max(30,maxLines*13+12)});
+        blocks.push({kind:"row",c:c,cells:cells,h:Math.max(27,maxLines*12+10)});
       });
     });
   });
@@ -4126,17 +4511,6 @@ function buildLeadmanPdf(group,dept,rep){
     out+=text(margin,pageH-86,10,true,"Pending Comments: "+list.length+
       "   |   Panels: "+reportPanelCount(list)+
       "   |   Inspection Report updated: "+reportDateTime(),[1,1,1]);
-    /* age colour legend */
-    var lx=margin;
-    out+=text(lx,pageH-126,8.5,true,"Time / Date colour:");
-    lx+=textW("Time / Date colour:",8.5)+8;
-    AGE_BANDS.forEach(function(b){
-      var w=textW(b.label,8)+20;
-      if(lx+w>pageW-margin) return;
-      out+=rect(lx,pageH-140,w,16,b.rgb,true);
-      out+=text(lx+6,pageH-129,8,true,b.label);
-      lx+=w+6;
-    });
     var yy=pageH-top;
     blocksOnPage.forEach(function(b){
       if(b.kind==="section"){
@@ -4162,7 +4536,8 @@ function buildLeadmanPdf(group,dept,rep){
         out+=rect(pageW-margin-cw-8,yy-24,cw,17,[0.07,0.23,0.56],true);
         out+=text(pageW-margin-cw+1,yy-18.5,9.5,true,countText,[1,1,1]);
         out+=text(margin+8,yy-39,9.5,false,"Inspector Name: "+g.inspector+
-          "   |   Inspection Time: "+g.start.time+"  |  Date: "+g.start.date,
+          "   |   Inspection Time: "+g.start.time+"  |  Date: "+g.start.date+
+          (g.startingDate? "   |   Starting Date: "+g.startingDate : ""),
           [0.13,0.25,0.40]);
       } else if(b.kind==="head"){
         out+=rect(margin,yy-b.h,usable,b.h,[0.86,0.92,1],true);
@@ -4176,7 +4551,7 @@ function buildLeadmanPdf(group,dept,rep){
         out+=rect(cols[2].x,yy-b.h,cols[2].w,b.h,band.rgb,false);
         b.cells.forEach(function(lines,ci){
           lines.forEach(function(l,li){
-            out+=text(cols[ci].x+5,yy-16-li*13,9.5,true,l,null);
+            out+=text(cols[ci].x+5,yy-15-li*12,9.5,true,l,null);
           });
         });
         out+=line(margin,yy-b.h,pageW-margin,yy-b.h);
@@ -4185,8 +4560,10 @@ function buildLeadmanPdf(group,dept,rep){
       }
       yy-=b.h;
     });
-    out+=text(margin,30,9,true,"Please close these comments and update. Thank you.");
-    out+=text(pageW-margin-70,30,9,false,"Page "+(pi+1)+" of "+pages.length);
+    out+=text(margin,36,9,true,"Please close these comments and update. Thank you.");
+    var foot=reportFooterText();
+    out+=text(pageW-margin-textW(foot,9),36,9,true,foot,[0.13,0.25,0.40]);
+    out+=text(pageW-margin-70,20,9,false,"Page "+(pi+1)+" of "+pages.length);
     return out;
   });
   return pdfFromStreams(streams,pageW,pageH);
@@ -4211,12 +4588,89 @@ function canvasPngBlob(canvas){
   for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
   return new Blob([bytes],{type:"image/png"});
 }
+
+/* Share Picture split rule: more than 15 comments are shared as
+   2 pictures. A panel is never split between the two pictures -
+   all comments of one panel stay together. Panels are divided so
+   both pictures stay balanced (biggest panel first, each next
+   panel goes to the picture with fewer comments so far), then
+   each picture keeps the original panel order.
+   Example: panels of 5, 5 and 4 comments -> Picture 1 has
+   5 + 4 = 9 comments, Picture 2 has 5 comments. */
+function splitReportParts(list){
+  if(!list || list.length<=15) return [list||[]];
+  var panels=[], byPanel={};
+  list.forEach(function(c){
+    var key=cellStr(c.panel)||"Panel not given";
+    if(!byPanel[key]){ byPanel[key]={panel:key,comments:[],order:panels.length};
+      panels.push(byPanel[key]); }
+    byPanel[key].comments.push(c);
+  });
+  if(panels.length<2) return [list]; /* one panel is never split */
+  var sorted=panels.slice().sort(function(a,b){
+    return b.comments.length-a.comments.length || a.order-b.order; });
+  var parts=[[],[]], counts=[0,0];
+  sorted.forEach(function(pn){
+    var i=counts[0]<=counts[1]? 0 : 1;
+    parts[i].push(pn); counts[i]+=pn.comments.length;
+  });
+  return parts.map(function(part){
+    return part.sort(function(a,b){ return a.order-b.order; })
+      .reduce(function(all,pn){ return all.concat(pn.comments); },[]);
+  }).filter(function(part){ return part.length; });
+}
+function partFileName(name,part,total){
+  if(total<2) return name;
+  return name.replace(/\.png$/i,"")+"-Part-"+part+".png";
+}
+/* The picture(s) for one report: 1 picture, or 2 balanced
+   pictures when the report has more than 15 comments. */
+function reportPictureItems(group,dept,rep,baseName){
+  var list=rep? rep.comments : leadmanReportComments(group,dept);
+  var parts=splitReportParts(list);
+  return parts.map(function(part,i){
+    var canvas=drawLeadmanCanvas(group,dept,rep,part,
+      parts.length>1? "Part "+(i+1)+" of "+parts.length : "");
+    return {canvas:canvas,blob:canvasPngBlob(canvas),list:part,
+      name:partFileName(baseName,i+1,parts.length),
+      part:i+1,total:parts.length};
+  });
+}
+function downloadPictureItems(items){
+  items.forEach(function(it,i){
+    setTimeout(function(){ downloadCanvas(it.canvas,it.name); },i*450);
+  });
+  if(items.length>1)
+    toast("Report has more than 15 comments, so "+items.length+
+      " pictures are downloading (whole panels, balanced).");
+}
+/* Share picture(s) only - no text message is attached with the
+   picture, so WhatsApp sends only the picture. */
+function shareReportFiles(items,fallback,onDone){
+  var files=[];
+  try{
+    files=items.map(function(it){
+      return new File([it.blob],it.name,{type:it.blob.type}); });
+  }catch(e){ files=[]; }
+  if(files.length && navigator.share && navigator.canShare &&
+     navigator.canShare({files:files})){
+    navigator.share({files:files})
+    .then(function(){ if(onDone) onDone("shared"); })
+    .catch(function(err){
+      if(err && err.name==="AbortError"){
+        if(onDone) onDone("cancelled"); return;
+      }
+      fallback(); if(onDone) onDone("fallback");
+    });
+  } else { fallback(); if(onDone) onDone("fallback"); }
+}
 function shareReportFile(blob,name,title,fallback,onDone){
   var file=null;
   try{ file=new File([blob],name,{type:blob.type}); }catch(e){ file=null; }
   if(file && navigator.share && navigator.canShare &&
      navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:title,text:title})
+    /* File only: no title/text, so no message goes with it. */
+    navigator.share({files:[file]})
     .then(function(){ if(onDone) onDone("shared"); })
     .catch(function(err){
       if(err && err.name==="AbortError"){
@@ -4228,13 +4682,13 @@ function shareReportFile(blob,name,title,fallback,onDone){
 }
 function shareLeadmanPicture(group,dept){
   var name=leadmanReportFileName(group,dept,"png");
-  var canvas=drawLeadmanCanvas(group,dept);
-  shareReportFile(canvasPngBlob(canvas),name,
-    group.name+" ("+group.total+" pending comments)",
-    function(){
-      downloadCanvas(canvas,name);
-      toast("Share is not supported in this browser. Picture downloaded - share it in WhatsApp to "+group.name+".");
-    });
+  var items=reportPictureItems(group,dept,null,name);
+  shareReportFiles(items,function(){
+    downloadPictureItems(items);
+    toast("Share is not supported in this browser. Picture"+
+      (items.length>1? "s" : "")+" downloaded - share "+
+      (items.length>1? "them" : "it")+" in WhatsApp to "+group.name+".");
+  });
 }
 function shareLeadmanPdf(group,dept){
   var name=leadmanReportFileName(group,dept,"pdf");
@@ -4285,13 +4739,14 @@ function waSeqHtml(){
     : (active? "Share Picture "+(waSeq.index+1)+" of "+total
               : "Start: Share Picture 1 of "+total)+
       " \u2014 "+currentName+
-      (currentGroup? " ("+currentGroup.total+" comments)" : "");
+      (currentGroup? " ("+currentGroup.total+" comments"+
+        (currentGroup.total>15? ", 2 pictures" : "")+")" : "");
   var status=finished
     ? "All "+total+" leadman pictures are done."
     : active
       ? shared+" shared"+(skipped? ", "+skipped+" skipped" : "")+
         " \u00b7 Next: "+currentName
-      : total+" leadmen \u00b7 one picture each";
+      : total+" leadmen \u00b7 pictures one by one";
   var pct=total? Math.round((shared+skipped)/total*100) : 0;
   var chips=names.map(function(n,i){
     var cls=waSeq.done[n]==="skipped"? "skipped"
@@ -4304,7 +4759,7 @@ function waSeqHtml(){
   return '<div class="card wa-seq" id="wa-seq-card"><div class="wa-seq-head">'+
     '<span class="wa-seq-ic">'+icon("image",22)+'</span><div>'+
     '<h3>Send pictures to leadmen one by one</h3>'+
-    '<p>Press the button and choose <b>WhatsApp Business</b>. Send the picture to the leadman shown, come back, and the next leadman is ready.</p>'+
+    '<p>Press the button and choose <b>WhatsApp Business</b>. Only the picture is sent, no text message with it. A leadman with more than 15 comments gets 2 balanced pictures (whole panels). Send to the leadman shown, come back, and the next leadman is ready.</p>'+
     '</div></div>'+
     '<div class="wa-seq-progress" aria-hidden="true"><i style="width:'+pct+'%"></i></div>'+
     '<div class="wa-seq-status">'+esc(status)+'</div>'+
@@ -4337,11 +4792,10 @@ function waSeqShare(){
   var btn=$("#wa-seq-share");
   if(btn){ btn.disabled=true; btn.textContent="Preparing picture for "+name+"..."; }
   try{
-    var canvas=drawLeadmanCanvas(group,null);
-    var fileName=leadmanReportFileName(group,null,"png");
-    shareReportFile(canvasPngBlob(canvas),fileName,
-      group.name+" ("+group.total+" pending comments)",
-      function(){ downloadCanvas(canvas,fileName); },
+    var items=reportPictureItems(group,null,null,
+      leadmanReportFileName(group,null,"png"));
+    shareReportFiles(items,
+      function(){ downloadPictureItems(items); },
       function(result){
         waSeq.busy=false;
         if(result==="cancelled"){
@@ -4355,7 +4809,8 @@ function waSeqShare(){
         render(); waSeqScroll();
         toast(next
           ? (result==="fallback"
-              ? "Picture downloaded for "+name+". Next ready: "+next+"."
+              ? "Picture"+(items.length>1?"s":"")+" downloaded for "+name+
+                ". Next ready: "+next+"."
               : "Done: "+name+". Next ready: "+next+".")
           : "All leadman pictures are done. Thank you.");
       });
@@ -4439,13 +4894,13 @@ function resolveReport(key){
     fileBase:safeFileName(title)+"-"+safeFileName(subtitle)};
 }
 function shareClickedPicture(rep){
-  var name=rep.fileBase+".png", canvas=drawLeadmanCanvas(null,null,rep);
-  shareReportFile(canvasPngBlob(canvas),name,
-    rep.title+" ("+rep.comments.length+" pending comments)",
-    function(){
-      downloadCanvas(canvas,name);
-      toast("Share is not supported in this browser. Picture downloaded - share it in WhatsApp.");
-    });
+  var items=reportPictureItems(null,null,rep,rep.fileBase+".png");
+  shareReportFiles(items,function(){
+    downloadPictureItems(items);
+    toast("Share is not supported in this browser. Picture"+
+      (items.length>1? "s" : "")+" downloaded - share "+
+      (items.length>1? "them" : "it")+" in WhatsApp.");
+  });
 }
 function shareClickedPdf(rep){
   var name=rep.fileBase+".pdf", blob=buildLeadmanPdf(null,null,rep);
@@ -4478,10 +4933,11 @@ function reportPreviewHtml(rep){
       '<span class="rg-count">'+g.comments.length+(g.comments.length===1?" comment":" comments")+'</span>'+
       '</div>'+
       '<div class="rg-line2">Inspector Name: <b>'+esc(g.inspector)+'</b>'+
-      ' &nbsp;·&nbsp; Inspection Time: <b>'+esc(g.start.time)+'</b> | Date: <b>'+esc(g.start.date)+'</b></div>'+
+      ' &nbsp;·&nbsp; Inspection Time: <b>'+esc(g.start.time)+'</b> | Date: <b>'+esc(g.start.date)+'</b>'+
+      (g.startingDate? ' &nbsp;·&nbsp; Starting Date: <b>'+esc(g.startingDate)+'</b>' : '')+'</div>'+
       '</div>'+
-      '<table class="rep-table"><colgroup><col style="width:17%">'+
-      '<col style="width:57%"><col style="width:26%"></colgroup>'+
+      '<table class="rep-table"><colgroup><col style="width:13%">'+
+      '<col style="width:65%"><col style="width:22%"></colgroup>'+
       '<thead><tr><th>Section</th><th>Comment Details</th><th>Time / Date</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table></div>';
   }).join("");
@@ -4491,9 +4947,10 @@ function reportPreviewHtml(rep){
     '<div class="rep-pills"><span>Pending Comments: '+rep.comments.length+'</span>'+
     '<span>Panels: '+reportPanelCount(rep.comments)+'</span>'+
     '<span>Inspection Report updated: '+esc(reportDateTime())+'</span></div></div>'+
-    (rep.comments.length? ageLegendHtml("rep-legend")+body
+    (rep.comments.length? body
       : '<p style="padding:18px 20px 4px;font-weight:700;color:#5b6b82">No pending comments.</p>')+
-    '<div class="rep-foot">Please close these comments and update. Thank you.</div></div>';
+    '<div class="rep-foot"><span>Please close these comments and update. Thank you.</span>'+
+    '<span class="rep-updated">'+esc(reportFooterText())+'</span></div></div>';
 }
 function openLeadmanCompleteReport(rep){
   /* Same modal as a clicked leadman bar, for a leadman with more
@@ -4550,10 +5007,14 @@ function openBarReport(key){
   $("#rep-share-img").addEventListener("click",function(){ shareClickedPicture(rep); });
   var repCopy=$("#rep-copy-img");
   if(repCopy) repCopy.addEventListener("click",function(){
-    copyCanvas(drawLeadmanCanvas(null,null,rep)); });
+    var items=reportPictureItems(null,null,rep,rep.fileBase+".png");
+    if(items.length>1){
+      downloadPictureItems(items);
+      toast("More than 15 comments: 2 pictures downloaded instead of copy, so both parts stay together.");
+    } else copyCanvas(items[0].canvas); });
   var repDl=$("#rep-dl-img");
   if(repDl) repDl.addEventListener("click",function(){
-    downloadCanvas(drawLeadmanCanvas(null,null,rep),rep.fileBase+".png"); });
+    downloadPictureItems(reportPictureItems(null,null,rep,rep.fileBase+".png")); });
   var repSharePdf=$("#rep-share-pdf");
   if(repSharePdf) repSharePdf.addEventListener("click",function(){ shareClickedPdf(rep); });
   var repDlPdf=$("#rep-dl-pdf");
@@ -4598,13 +5059,17 @@ async function downloadLeadmenZip(){
       types.forEach(function(t){ jobs.push({group:g,dept:t}); });
     });
     var zip=new JSZip();
+    var pictureCount=0;
     for(var i=0;i<jobs.length;i++){
       setProcessing("Making report pictures: "+(i+1)+" / "+jobs.length+
         " ("+jobs[i].group.name+") ...");
       await yieldToUi();
-      var canvas=drawLeadmanCanvas(jobs[i].group,jobs[i].dept);
-      var blob=await canvasBlobAsync(canvas);
-      zip.file(leadmanReportFileName(jobs[i].group,jobs[i].dept,"png"),blob);
+      /* More than 15 comments: 2 balanced pictures, whole panels. */
+      var items=reportPictureItems(jobs[i].group,jobs[i].dept,null,
+        leadmanReportFileName(jobs[i].group,jobs[i].dept,"png"));
+      for(var j=0;j<items.length;j++){
+        zip.file(items[j].name,items[j].blob); pictureCount++;
+      }
     }
     setProcessing("Making ZIP file...");
     var zipBlob=await zip.generateAsync({type:"blob",compression:"STORE"},
@@ -4613,7 +5078,7 @@ async function downloadLeadmenZip(){
       });
     setProcessing(null);
     downloadBlob(zipBlob,"Leadmen-Pictures.zip",
-      "ZIP downloaded with "+jobs.length+" report pictures. Send them one by one on WhatsApp.");
+      "ZIP downloaded with "+pictureCount+" report pictures. Send them one by one on WhatsApp.");
   }catch(err){
     setProcessing(null);
     showMessage("ZIP could not be made",
@@ -4728,6 +5193,8 @@ function renderAuth(){
            refreshToken:res.refreshToken,expiresAt:res.expiresAt});
         state.tab="dashboard"; render();
         toast("Welcome, "+displayNameOf(currentUser)+".");
+        recordUserLogin(true);
+        loadActivity(true);
         sbPullData({toast:true}); /* same secure data for every user */
       }).catch(function(err){
         /* Fallback: local Admin account only, so the Admin can always
@@ -4766,7 +5233,7 @@ function uploadCard(kind){
           ? ", then it <b>auto-saves to Supabase</b> - no extra button to press."
           : ". In this local login it is saved on <b>this device only</b> - login with your Supabase Admin account (create it in Settings if needed) for auto-save to Supabase.")+
         " Upload this file every time you get a new report."
-      : "Upload the panel information Excel file (Panel Details with Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Bulid in, Label Leadman, Segment, Zone and Line; plus Packing Details and WhatsApp Details)."+
+      : "Upload the panel information Excel file (Panel Details with Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Starting Date, Bulid in, Label Leadman, Segment, Zone and Line; plus Packing Details and WhatsApp Details)."+
         (sbCanWriteData()
           ? " It <b>auto-saves to Supabase</b> after upload - you do not need to upload it every time."
           : " In this local login it is saved on <b>this device only</b> - login with your Supabase Admin account (create it in Settings if needed) for auto-save to Supabase."))+'</p>'+
@@ -4960,13 +5427,164 @@ function dashboardChartsHtml(){
   return html+'</div>';
 }
 
+/* ---------------- Up / Down trading graph ----------------
+   Three lines by date, like a trading graph:
+   Production (WF+AF+LF+MI Open/Reopened), Other Departments
+   (other codes Open/Reopened), and Ready for QC Review.
+   Down is good (green), Up needs attention (red).
+   Day = closing value of each day, Week = each week,
+   Month = each month. Every report upload notes its counts. */
+function trendPoints(){
+  var pts=[];
+  performanceEvents().forEach(function(ev){
+    if(ev.trend) pts.push({at:ev.at,production:ev.trend.production||0,
+      other:ev.trend.other||0,ready:ev.trend.ready||0});
+  });
+  if(state.comments.length){
+    var now=trendCountsOf(state.comments);
+    var at=state.inspectionMeta? state.inspectionMeta.at : Date.now();
+    var last=pts[pts.length-1];
+    if(!last || last.at!==at ||
+       last.production!==now.production || last.other!==now.other ||
+       last.ready!==now.ready)
+      pts.push({at:at,production:now.production,other:now.other,
+        ready:now.ready});
+  }
+  return pts.sort(function(a,b){ return a.at-b.at; });
+}
+function trendBucketKey(at,range){
+  var key=riyadhDateKey(at);
+  if(range==="month") return key.slice(0,7);
+  if(range==="week"){
+    var d=new Date(key+"T12:00:00Z");
+    var dow=(d.getUTCDay()+6)%7; /* Monday = 0 */
+    d.setUTCDate(d.getUTCDate()-dow);
+    return d.toISOString().slice(0,10);
+  }
+  return key;
+}
+function trendBucketLabel(key,range){
+  if(range==="month"){
+    var d=new Date(key+"-01T12:00:00Z");
+    return d.toLocaleDateString("en-GB",{month:"short",year:"numeric",
+      timeZone:"UTC"});
+  }
+  var dd=new Date(key+"T12:00:00Z");
+  var label=dd.toLocaleDateString("en-GB",{day:"numeric",month:"short",
+    timeZone:"UTC"});
+  return range==="week"? "Week of "+label : label;
+}
+function trendSeries(range){
+  var byKey={}, order=[];
+  trendPoints().forEach(function(pt){
+    var k=trendBucketKey(pt.at,range);
+    if(!byKey[k]){ byKey[k]=pt; order.push(k); }
+    else byKey[k]=pt; /* closing value of the day/week/month */
+  });
+  order.sort();
+  if(range==="day") order=order.slice(-14);
+  else if(range==="week") order=order.slice(-12);
+  else order=order.slice(-12);
+  return order.map(function(k){
+    var pt=byKey[k];
+    return {key:k,label:trendBucketLabel(k,range),at:pt.at,
+      production:pt.production,other:pt.other,ready:pt.ready};
+  });
+}
+function trendGraphHtml(){
+  var range=["day","week","month"].indexOf(state.trendRange)>-1
+    ? state.trendRange : "day";
+  var series=trendSeries(range);
+  var lines=[
+    {id:"production",name:"Production (WF+AF+LF+MI)",color:"#123a8f"},
+    {id:"other",name:"Other Departments",color:"#b45309"},
+    {id:"ready",name:"Ready for QC Review",color:"#0e9f6e"}];
+  var rangeBtns=[["day","Day"],["week","Week"],["month","Month"]].map(function(r){
+    return '<button type="button" data-trend-range="'+r[0]+'" aria-pressed="'+
+      (range===r[0])+'">'+r[1]+'</button>';
+  }).join("");
+  var head='<div class="trend-head"><h3>Comments Up / Down</h3>'+
+    '<div class="trend-range" role="group" aria-label="Graph time">'+
+    rangeBtns+'</div></div>';
+  if(!series.length)
+    return '<section class="card trend-card" aria-label="Comments up down graph">'+
+      head+'<p class="note" style="margin:12px 0 0">Upload the Inspection '+
+      'Report and the graph will start. Production, Other Departments and '+
+      'Ready for QC Review will show here by date.</p></section>';
+  var last=series[series.length-1];
+  var prev=series.length>1? series[series.length-2] : null;
+  var legend='<div class="trend-legend">'+lines.map(function(l){
+    var delta=prev? last[l.id]-prev[l.id] : 0;
+    var change=!prev? "" : delta<0
+      ? ' <span class="down">\\u25bc Down '+Math.abs(delta)+'</span>'
+      : delta>0? ' <span class="up">\\u25b2 Up '+delta+'</span>'
+      : ' <span>No change</span>';
+    return '<span class="trend-chip"><i style="background:'+l.color+
+      '"></i>'+esc(l.name)+': <b>'+last[l.id]+'</b>'+change+'</span>';
+  }).join("")+'</div>';
+  var W=760,H=330,left=58,right=W-86,top=26,bottom=H-52;
+  var maxVal=10;
+  series.forEach(function(pt){
+    lines.forEach(function(l){ maxVal=Math.max(maxVal,pt[l.id]); });
+  });
+  var axis=niceAxisMax(maxVal);
+  function xAt(i){
+    return series.length===1? (left+right)/2
+      : left+(right-left)*i/(series.length-1);
+  }
+  function yAt(v){ return bottom-(bottom-top)*v/axis.max; }
+  var parts=[];
+  for(var v=0;v<=axis.max;v+=axis.step){
+    var gy=yAt(v);
+    parts.push('<line x1="'+left+'" y1="'+gy+'" x2="'+right+'" y2="'+gy+
+      '" stroke="'+(v? "#e3ecf2":"#9db8cc")+'" stroke-width="'+(v?1.5:2.5)+'"/>');
+    parts.push('<text x="'+(left-10)+'" y="'+(gy+5)+'" text-anchor="end" '+
+      'font-size="15" font-weight="700" fill="#5d7182">'+v+'</text>');
+  }
+  lines.forEach(function(l){
+    if(series.length>1){
+      var pts=series.map(function(pt,i){
+        return xAt(i)+","+yAt(pt[l.id]); }).join(" ");
+      parts.push('<polyline points="'+pts+'" fill="none" stroke="'+l.color+
+        '" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>');
+    }
+    series.forEach(function(pt,i){
+      parts.push('<circle cx="'+xAt(i)+'" cy="'+yAt(pt[l.id])+'" r="6" fill="'+
+        l.color+'" stroke="#ffffff" stroke-width="2.5"><title>'+
+        esc(l.name+" - "+pt.label+": "+pt[l.id])+'</title></circle>');
+    });
+    parts.push('<text x="'+(right+12)+'" y="'+(yAt(last[l.id])+6)+
+      '" font-size="19" font-weight="800" fill="'+l.color+'">'+
+      last[l.id]+'</text>');
+  });
+  var labelEvery=Math.ceil(series.length/7);
+  series.forEach(function(pt,i){
+    if(i%labelEvery!==0 && i!==series.length-1) return;
+    parts.push('<text x="'+xAt(i)+'" y="'+(H-18)+'" text-anchor="middle" '+
+      'font-size="15" font-weight="700" fill="#5d7182">'+
+      esc(pt.label)+'</text>');
+  });
+  var note=series.length===1
+    ? '<p class="note" style="margin:8px 0 0">This is the latest report. '+
+      'From the next report update, the line will show comments going '+
+      'Down or Up by date.</p>'
+    : '<p class="note" style="margin:8px 0 0">Down means comments are '+
+      'closing. Up means new comments are coming.</p>';
+  return '<section class="card trend-card" aria-label="Comments up down graph">'+
+    head+legend+
+    '<svg class="trend-svg" viewBox="0 0 '+W+' '+H+'" role="img" '+
+    'aria-label="Production, Other Departments and Ready for QC Review '+
+    'comments by '+range+'">'+parts.join("")+'</svg>'+note+'</section>';
+}
+
 function dashboardHtml(){
   var k=kpiCounts(), counts=k.counts;
   var total=state.comments.length;
   /* Dashboard keeps only KPI numbers and charts. Name/Role sits in
      the top header. Suggested options (Performance, Missing Data,
-     reminders) are in the Menu only. Supabase loading is silent. */
-  var html=dataModeBannerHtml(true);
+     reminders bell) sit in the dashboard tools row. Supabase
+     loading is silent. */
+  var html=dashboardToolsHtml()+dataModeBannerHtml(true);
   if(!total && sbSessionActive() && sbDataState.mode==="error"){
     html+='<div class="card empty"><h3>Your data is not loaded yet</h3>'+
       '<p>The online data could not load. It is safe in Supabase. '+
@@ -4978,7 +5596,7 @@ function dashboardHtml(){
         ? '<p>No comments yet. Please check again after the Admin uploads the latest report.</p>'
         : '<p>Open the menu and press the upload symbol, then upload your two Excel files.</p>')+
       '<div class="steps">'+
-      '<div class="step"><b>1</b><h4>Upload Master File</h4><p>Panel Number, leadmen, Foreman, Bulid in, Zone and Line.</p></div>'+
+      '<div class="step"><b>1</b><h4>Upload Master File</h4><p>Panel Number, leadmen, Foreman, Starting Date, Bulid in, Zone and Line.</p></div>'+
       '<div class="step"><b>2</b><h4>Upload Inspection Report</h4><p>The Inspection Report sheet.</p></div>'+
       '<div class="step"><b>3</b><h4>Check and send</h4><p>Open a leadman and copy his WhatsApp text.</p></div>'+
       '</div></div>';
@@ -5003,6 +5621,7 @@ function dashboardHtml(){
         ? '<div class="card cat-card worker-row'+(kpi.total?" kpi-total":"")+'">'+inner+'</div>'
         : '<button class="card cat-card'+(kpi.total?" kpi-total":"")+'" data-kpi="'+kpi.id+'">'+inner+'</button>';
     }).join("")+'</div>';
+    html+=trendGraphHtml();
     html+=dashboardChartsHtml();
   }
   return html;
@@ -5012,16 +5631,16 @@ function downloadDraft(kind){
   if(kind==="master"){
     sheets=[
       ["Panel Details",[
-        ["Panel Number","Wiring Leadman","Assembly Leadman","Foreman","Bulid in",
+        ["Panel Number","Wiring Leadman","Assembly Leadman","Foreman","Starting Date","Bulid in",
          "Label Leadman","Segment","Zone","Line"],
-        ["1234567-1000","Wiring Leadman Name","Assembly Leadman Name","Foreman Name","Bay-3","Label Leadman Name","OGP",2,5],
-        ["1234567-1001","Wiring Leadman Name","Assembly Leadman Name","Foreman Name","Bay-3","Label Leadman Name","BII",2,6]]],
+        ["1234567-1000","Wiring Leadman Name","Assembly Leadman Name","Foreman Name","28 Dec 2026","Bay-3","Label Leadman Name","OGP",2,5],
+        ["1234567-1001","Wiring Leadman Name","Assembly Leadman Name","Foreman Name","29 Dec 2026","Bay-3","Label Leadman Name","BII",2,6]]],
       ["Packing Details",[["Panel Number","Packing Date"],["1234567-1000","28 Dec 2026"]]],
       ["WhatsApp Details",[["Leadman","WhatsApp Number"],["Leadman Name","9665xxxxxxxx"]]],
       ["How to Upload",[
         ["Master File Draft - how to upload"],
         ["1. Keep the sheet names same: Panel Details, Packing Details, WhatsApp Details."],
-        ["2. Panel Details columns: Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Bulid in, Label Leadman, Segment, Zone, Line."],
+        ["2. Panel Details columns: Panel Number, Wiring Leadman, Assembly Leadman, Foreman, Starting Date, Bulid in, Label Leadman, Segment, Zone, Line. Starting Date = the date the panel was started."],
         ["3. Bulid in = Bay-1 / Bay-2 / Bay-3 / Bay-5 / Jordan. Segment = OGP / BII / UTL."],
         ["4. Zone and Line are numbers. Leave blank if the location is not known."],
         ["5. Delete the example rows, write your real panels, save, then upload this file."]]]
@@ -5094,7 +5713,7 @@ function dueReminders(){
   if(r.missingData && state.comments.length && missingDataInfo().counts.panels>0)
     out.push({id:"missing",icon:"database",
       text:"Missing data: "+missingDataInfo().counts.panels+
-        " panel(s) with comments have missing Zone, Line, Leadman, Foreman or Segment.",
+        " panel(s) with comments have missing Leadman, Foreman or Segment.",
       action:"See Missing Data",tab:"unmatched"});
   var hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",
     hour:"numeric",hour12:false}).format(new Date()));
@@ -5104,20 +5723,63 @@ function dueReminders(){
       action:"Open Performance",tab:"performance"});
   return out;
 }
-/* Menu only: due reminders show inside the menu, never on the Dashboard. */
-function remindersHtml(){
+/* Reminders: only a bell icon on the Dashboard. Clicking the bell
+   shows the reminder details. Nothing shows in the menu. */
+function remindersListHtml(){
   var due=dueReminders();
-  if(!due.length) return "";
-  return '<section class="drawer-reminders" aria-label="Reminders">'+
-    '<h3>'+icon("bell",17)+' Reminders<span class="count">'+due.length+'</span></h3>'+
-    '<div class="reminder-stack">'+due.map(function(x){
+  if(!due.length)
+    return '<p style="line-height:1.65;font-size:15px;margin:4px 0 0">'+
+      'No reminders now. Everything is up to date.</p>';
+  return '<div class="reminder-stack" style="margin:0">'+due.map(function(x){
     return '<div class="reminder"><span class="r-ic">'+icon(x.icon,20)+'</span>'+
       '<span>'+esc(x.text)+'</span><span class="spacer">'+
       (x.act==="backup"
         ? '<button class="btn btn-green btn-sm" type="button" id="reminder-backup">'+esc(x.action)+'</button>'
-        : '<button class="btn btn-primary btn-sm" type="button" data-tab="'+x.tab+'">'+esc(x.action)+'</button>')+
+        : '<button class="btn btn-primary btn-sm" type="button" data-reminder-tab="'+x.tab+'">'+esc(x.action)+'</button>')+
       '</span></div>';
-  }).join("")+'</div></section>';
+  }).join("")+'</div>';
+}
+function openReminders(){
+  showModal("Reminders",remindersListHtml());
+  var backup=$("#reminder-backup");
+  if(backup) backup.addEventListener("click",function(){
+    closeModal(); downloadBackupFile();
+  });
+  document.querySelectorAll("[data-reminder-tab]").forEach(function(b){
+    b.addEventListener("click",function(){
+      closeModal(); goTab(b.getAttribute("data-reminder-tab"));
+    });
+  });
+}
+/* Dashboard tools: Refresh, Request Update, reminders bell. */
+function dashboardToolsHtml(){
+  var due=isFull()? dueReminders().length : 0;
+  var pending=pendingUpdateRequest();
+  var lastLine=state.inspectionMeta
+    ? "Report updated: "+fmtDataDateTime(state.inspectionMeta.at)
+    : "No report uploaded yet";
+  return '<div class="dash-tools">'+
+    '<button class="btn btn-primary btn-sm" type="button" id="dash-refresh">'+
+      icon("refresh",16)+' Refresh</button>'+
+    '<button class="btn btn-soft btn-sm" type="button" id="dash-request-update"'+
+      (pending? ' disabled' : '')+'>'+icon("upload",16)+' '+
+      (pending? "Update Requested" : "Request Update")+'</button>'+
+    '<span class="dt-note">'+esc(lastLine)+
+      ' \u00b7 New reports load automatically.</span>'+
+    '<span class="spacer">'+
+    (pending
+      ? '<span class="dt-note">Requested by '+
+        esc(pending.display_name||pending.username)+' \u00b7 '+
+        esc(fmtDataDateTime(Date.parse(pending.requested_at)))+'</span>'
+      : '')+
+    (isFull()
+      ? '<button class="bell-btn" type="button" id="dash-reminders" '+
+        'aria-label="Reminders'+(due? ", "+due+" due" : "")+'" title="Reminders">'+
+        icon("bell",24)+
+        (due? '<span class="bell-count" aria-hidden="true">'+due+'</span>' : '')+
+        '</button>'
+      : '')+
+    '</span></div>';
 }
 function themeToggleHtml(){
   var dark=effectiveTheme()==="dark";
@@ -5142,12 +5804,12 @@ function backBarHtml(label){
 }
 /* Name and Role in the empty space of the top header. There is no
    big Name/Role card below it. */
-function topUserHtml(){
+function topUserHtml(extraClass){
   if(!currentUser) return "";
   var name=displayNameOf(currentUser);
   var initials=name.split(/\s+/).map(function(w){ return w[0]||""; })
     .join("").slice(0,2).toUpperCase()||"DB";
-  return '<div class="top-user"><span class="tu-avatar" aria-hidden="true">'+
+  return '<div class="top-user'+(extraClass? " "+extraClass : "")+'"><span class="tu-avatar" aria-hidden="true">'+
     esc(initials)+'</span><div class="tu-who"><div class="tu-name">'+esc(name)+
     '</div><div class="tu-role">Role: '+esc(roleTitleOf(currentUser))+
     '</div></div></div>';
@@ -5243,9 +5905,9 @@ function commentCard(c){
     '<div><span>Inspector Name</span>'+esc(inspectorOf(c))+'</div>'+
     '</div>'+
     '<p class="comment-text" style="margin-top:10px"><b>Comment Detail:</b> <b>'+esc(commentDetailOf(c))+'</b></p>'+
-    '<div class="meta-grid"><div><span>Time / Date</span>'+
+    '<div class="when-row"><span>Time / Date</span>'+
     '<span class="when-chip" style="background:'+ageBandOf(c).bg+'">'+whenHtml(c)+
-    '</span></div></div>'+
+    '</span></div>'+
     '<div class="comment-actions"><button class="btn btn-soft btn-sm" data-detail-index="'+idx+'">Full details &amp; history</button></div>'+
     '</article>';
 }
@@ -5420,6 +6082,7 @@ function msPanelCard(r){
     ["assembly","Assembly", info? (cellStr(info.assembly)||"Not Found") : "Not Found"],
     ["wiring","Wiring", info? (cellStr(info.wiring)||"Not Found") : "Not Found"],
     ["foreman","Foreman", info? (cellStr(info.foreman)||"-") : "-"],
+    ["startingDate","Starting Date", info? (cellStr(info.startingDate)||"-") : "-"],
     ["label","Label", info? (cellStr(info.label)||"-") : "-"],
     ["segment","Segment", segment],
     ["location","Location", locationTextOf(c0||{panel:r.panel})]
@@ -5501,6 +6164,7 @@ var SMART_COLUMNS=[
   {id:"assembly",   label:"Assembly",     group:"Team Leaders", w:1.15},
   {id:"wiring",     label:"Wiring",       group:"Team Leaders", w:1.15},
   {id:"foreman",    label:"Foreman",      group:"",             w:1.25},
+  {id:"startingDate",label:"Starting Date",group:"",            w:1.0},
   {id:"segment",    label:"Segment",      group:"",             w:0.85},
   {id:"zone",       label:"Zone",         group:"Location",     w:0.62},
   {id:"line",       label:"Line",         group:"Location",     w:0.62},
@@ -5514,7 +6178,7 @@ var SMART_COLUMNS=[
   {id:"packing",    label:"Packing",      group:"Comments",     w:0.85, comments:true},
   {id:"total",      label:"Total",        group:"Comments",     w:0.75, comments:true}
 ];
-var SMART_DEFAULT_COLUMNS=["panel","assembly","wiring","foreman","segment",
+var SMART_DEFAULT_COLUMNS=["panel","assembly","wiring","foreman","startingDate","segment",
   "zone","line","packingDate"];
 function loadSmartColumns(username){
   try{
@@ -5545,6 +6209,7 @@ var SMART_VIEW_FIELDS=[
   {id:"assembly",   label:"Assembly"},
   {id:"wiring",     label:"Wiring"},
   {id:"foreman",    label:"Foreman"},
+  {id:"startingDate",label:"Starting Date"},
   {id:"label",      label:"Label"},
   {id:"segment",    label:"Segment"},
   {id:"location",   label:"Location"},
@@ -5600,6 +6265,7 @@ function smartCellValue(r,id){
     case "assembly": return info? (cellStr(info.assembly)||"Not Found") : "Not Found";
     case "wiring": return info? (cellStr(info.wiring)||"Not Found") : "Not Found";
     case "foreman": return info? (cellStr(info.foreman)||"-") : "-";
+    case "startingDate": return info? (cellStr(info.startingDate)||"-") : "-";
     case "segment": return segmentOf(info);
     case "zone": return panelZoneOf({panel:r.panel});
     case "line": return panelLineOf({panel:r.panel});
@@ -5658,7 +6324,7 @@ function drawSmartSearchCanvas(results){
       h:Math.max(64,lines*(cellSize+9)+24)};
   });
   var headH=104, titleH=132;
-  var H=titleH+26+headH+rows.reduce(function(a,r){ return a+r.h; },0)+26;
+  var H=titleH+26+headH+rows.reduce(function(a,r){ return a+r.h; },0)+78;
   var made=scaledCanvas(W,H), canvas=made.canvas, ctx=made.ctx;
   ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H);
   var g=ctx.createLinearGradient(0,0,W,titleH);
@@ -5765,6 +6431,7 @@ function drawSmartSearchCanvas(results){
     ctx.beginPath(); ctx.moveTo(right,y); ctx.lineTo(right,y+r.h); ctx.stroke();
     y+=r.h;
   });
+  drawReportFooter(ctx,W,H-30);
   return canvas;
 }
 function buildSmartSearchPdf(results){
@@ -5877,7 +6544,9 @@ function buildSmartSearchPdf(results){
       out+=line(pageW-margin,yy,pageW-margin,yy-b.h);
       yy-=b.h;
     });
-    out+=text(pageW-margin-70,26,9,false,"Page "+(pi+1)+" of "+pages.length);
+    var foot=reportFooterText();
+    out+=text(pageW-margin-textW(foot,9,true),34,9,true,foot,[0.13,0.25,0.40]);
+    out+=text(pageW-margin-70,18,9,false,"Page "+(pi+1)+" of "+pages.length);
     return out;
   });
   return pdfFromStreams(streams,pageW,pageH);
@@ -6178,7 +6847,7 @@ function performanceText(){
       " | Closed "+l.closed+" | Total Actions "+l.total+
       " | Pending Now "+l.pending);
   });
-  lines.push("","Inspection Report updated: "+reportDateTime());
+  lines.push("","Inspection Report updated: "+reportDateTime(),reportFooterText());
   return lines.join("\n");
 }
 function drawPerformanceCanvas(){
@@ -6192,7 +6861,7 @@ function drawPerformanceCanvas(){
     ["Report Uploads",sum.uploads,"#5b3ea8"]];
   var dailyH=70+Math.max(1,sum.daily.length)*58;
   var leadH=70+Math.max(1,sum.leadmen.length)*58;
-  var H=236+44+250+dailyH+36+leadH+70;
+  var H=236+44+250+dailyH+36+leadH+96;
   var made=scaledCanvas(W,H),canvas=made.canvas,ctx=made.ctx;
   ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
   drawReportHeader(ctx,W,"Performance",
@@ -6252,6 +6921,7 @@ function drawPerformanceCanvas(){
     ["Leadman","Ready for QC Review","Closed","Total Actions","Pending Now"],
     sum.leadmen.map(function(l){ return [l.name,l.ready,l.closed,l.total,l.pending]; }),
     [420,380,220,260,208]);
+  drawReportFooter(ctx,W,H-34);
   return canvas;
 }
 function buildPerformancePdf(){
@@ -6299,7 +6969,9 @@ function buildPerformancePdf(){
       out+=text(margin,yy,l.h||11,l.b,l.t);
       yy-=l.h? 24 : 19;
     });
-    out+=text(pageW-margin-70,30,9,false,"Page "+(pi+1)+" of "+pages.length);
+    var foot=reportFooterText();
+    out+=text(pageW-margin-cellStr(foot).length*9*0.58,36,9,true,foot,[0.13,0.25,0.40]);
+    out+=text(pageW-margin-70,20,9,false,"Page "+(pi+1)+" of "+pages.length);
     return out;
   });
   return pdfFromStreams(streams,pageW,pageH);
@@ -6334,6 +7006,7 @@ function performanceHtml(){
     '<button class="btn btn-green btn-sm" type="button" id="perf-dl-img">Download Picture</button>'+
     '<button class="btn btn-ghost btn-sm" type="button" id="perf-dl-pdf">Download PDF</button>'+
     '</span></div>';
+  html+=trendGraphHtml();
   if(!sum.uploads)
     html+='<div class="alert alert-warn">No new report upload is noted in this time yet. '+
       'Performance counting will start from the next Inspection Report upload: '+
@@ -6471,9 +7144,10 @@ function reportButtonsHtml(g,i){
     '</div></div></details>'+
     '</div>';
 }
-/* Missing Data Warning: panels with comments but missing Zone, Line,
-   Leadman, Foreman or Segment in the Master File, so the Master File
-   can be fixed in one place. */
+/* Missing Data Warning: panels with comments but missing Leadman,
+   Foreman or Segment in the Master File, so the Master File can be
+   fixed in one place. Zone and Line are NOT shown here: some panels
+   have no location, and that is normal. */
 function missingDataInfo(){
   var byPanel={};
   state.comments.forEach(function(c){
@@ -6481,13 +7155,11 @@ function missingDataInfo(){
     if(!byPanel[c.panel]) byPanel[c.panel]={panel:c.panel,comments:0,missing:[]};
     byPanel[c.panel].comments++;
   });
-  var counts={zone:0,line:0,leadman:0,foreman:0,segment:0,panels:0};
+  var counts={leadman:0,foreman:0,segment:0,panels:0};
   Object.keys(byPanel).forEach(function(panel){
     var info=masterPanel(panel), row=byPanel[panel];
     if(!info){ row.missing.push("Panel not in Master File"); }
     else {
-      if(panelZoneOf({panel:panel})==="-") row.missing.push("Zone");
-      if(panelLineOf({panel:panel})==="-") row.missing.push("Line");
       if(!cellStr(info.wiring) && !cellStr(info.assembly)) row.missing.push("Leadman");
       if(!cellStr(info.foreman)) row.missing.push("Foreman");
       if(segmentOf(info)==="-") row.missing.push("Segment");
@@ -6528,12 +7200,12 @@ function unmatchedHtml(){
     'Fix these in the Master File and upload it again.</p>';
   if(!md.list.length)
     html+='<div class="card empty"><h3>No missing data</h3>'+
-      '<p>Every panel with comments has Zone, Line, Leadman, Foreman and Segment.</p></div>';
+      '<p>Every panel with comments has Leadman, Foreman and Segment. Zone and Line are not counted here.</p></div>';
   else{
     var mc=md.counts;
     html+='<div class="grid missing-grid">'+
-      [["Panels with missing data",mc.panels],["Missing Zone",mc.zone],
-       ["Missing Line",mc.line],["Missing Leadman",mc.leadman],
+      [["Panels with missing data",mc.panels],
+       ["Missing Leadman",mc.leadman],
        ["Missing Foreman",mc.foreman],["Missing Segment",mc.segment]]
       .filter(function(x){ return x[1]>0; })
       .map(function(x){
@@ -6552,10 +7224,148 @@ function unmatchedHtml(){
   }
   return html;
 }
+function historySetupNoteHtml(){
+  if(activityState.setup)
+    return '<div class="alert alert-warn">One-time setup needed: '+
+      'open <b>Settings &gt; Advanced Supabase settings</b>, copy the '+
+      '<b>SQL setup</b>, run it in Supabase SQL Editor, then press '+
+      '<b>Refresh</b> here. After that, user login history, online '+
+      'users and update requests will record automatically. '+
+      'Running the SQL again is safe.</div>';
+  if(activityState.error)
+    return '<div class="alert alert-warn">Login history could not load: '+
+      esc(activityState.error)+' Press Refresh to try again.</div>';
+  if(!sbSessionActive())
+    return '<div class="alert alert-warn">Login with your Supabase '+
+      'account to see user login history and who is online now.</div>';
+  return "";
+}
+function loginHistoryHtml(){
+  var html=historySetupNoteHtml();
+  var rows=activityState.logins||[];
+  if(!rows.length){
+    if(sbSessionActive() && !activityState.setup && !activityState.error)
+      html+='<div class="card empty"><h3>No login history yet</h3>'+
+        '<p>Every user login will show here with user name, login '+
+        'date and time, and last online time.</p></div>';
+    return html;
+  }
+  return html+'<div class="card" style="overflow:hidden"><table><thead><tr>'+
+    '<th>User Name</th><th>Role</th><th>Login Date &amp; Time</th>'+
+    '<th>Last Online</th><th>Status</th></tr></thead><tbody>'+
+    rows.map(function(r){
+      var online=isOnlineRow(r);
+      return '<tr><td data-l="User Name"><b>'+
+        esc(r.display_name||r.username)+'</b><br><span class="note">'+
+        esc(r.username)+'</span></td>'+
+        '<td data-l="Role">'+esc(r.role_title||"-")+'</td>'+
+        '<td data-l="Login Date & Time">'+
+        esc(fmtDataDateTime(Date.parse(r.login_at)))+'</td>'+
+        '<td data-l="Last Online">'+
+        esc(fmtDataDateTime(Date.parse(r.last_seen_at||r.login_at)))+'</td>'+
+        '<td data-l="Status"><span class="'+
+        (online? "online-dot":"offline-dot")+'"></span>'+
+        (online? "<b>Online now</b>" : r.logout_at? "Logged out" : "Offline")+
+        '</td></tr>';
+    }).join("")+'</tbody></table></div>';
+}
+function onlineNowHtml(){
+  var html=historySetupNoteHtml();
+  var rows=onlineUsers();
+  if(!rows.length){
+    if(sbSessionActive() && !activityState.setup && !activityState.error)
+      html+='<div class="card empty"><h3>Nobody is online now</h3>'+
+        '<p>Users with the system open will show here. Press Refresh '+
+        'to check again.</p></div>';
+    return html;
+  }
+  return html+'<div class="card" style="overflow:hidden"><table><thead><tr>'+
+    '<th>User Name</th><th>Role</th><th>Online Since (Login)</th>'+
+    '<th>Last Seen</th></tr></thead><tbody>'+
+    rows.map(function(r){
+      return '<tr><td data-l="User Name"><span class="online-dot"></span><b>'+
+        esc(r.display_name||r.username)+'</b><br><span class="note">'+
+        esc(r.username)+'</span></td>'+
+        '<td data-l="Role">'+esc(r.role_title||"-")+'</td>'+
+        '<td data-l="Online Since (Login)">'+
+        esc(fmtDataDateTime(Date.parse(r.login_at)))+'</td>'+
+        '<td data-l="Last Seen">'+
+        esc(fmtDataDateTime(Date.parse(r.last_seen_at||r.login_at)))+
+        '</td></tr>';
+    }).join("")+'</tbody></table></div>';
+}
+function updateRequestsHtml(){
+  var html=historySetupNoteHtml();
+  var rows=allUpdateRequests();
+  if(!rows.length)
+    return html+'<div class="card empty"><h3>No update requests yet</h3>'+
+      '<p>When a user presses <b>Request Update</b> on the Dashboard, '+
+      'the request will show here with user name, date and time.</p></div>';
+  return html+'<div class="card" style="overflow:hidden"><table><thead><tr>'+
+    '<th>User Name</th><th>Requested Date &amp; Time</th><th>Status</th>'+
+    '<th></th></tr></thead><tbody>'+
+    rows.map(function(r){
+      var done=requestIsDone(r);
+      return '<tr><td data-l="User Name"><b>'+
+        esc(r.display_name||r.username)+'</b><br><span class="note">'+
+        esc(r.username)+'</span></td>'+
+        '<td data-l="Requested Date & Time">'+
+        esc(fmtDataDateTime(Date.parse(r.requested_at)))+'</td>'+
+        '<td data-l="Status"><span class="chip '+
+        (done? "chip-ready":"chip-notfound")+'">'+
+        (done? "Done" : "Pending")+'</span></td>'+
+        '<td data-l="">'+(!done && isFull()
+          ? '<button class="btn btn-soft btn-sm" type="button" '+
+            'data-request-done="'+esc(r.id)+'">Mark Done</button>'
+          : '')+'</td></tr>';
+    }).join("")+'</tbody></table></div>';
+}
 function historyHtml(){
   var cmp=state.lastComparison;
+  var view=["logins","online","requests","uploads","closed"]
+    .indexOf(state.historyView)>-1? state.historyView : "logins";
+  var onlineCount=onlineUsers().length;
+  var pendingCount=allUpdateRequests().filter(function(r){
+    return !requestIsDone(r); }).length;
+  var buttons=[["logins","User Login History"],
+    ["online","Online Now"+(onlineCount? " ("+onlineCount+")" : "")],
+    ["requests","Update Requests"+(pendingCount? " ("+pendingCount+")" : "")],
+    ["uploads","Upload History"],
+    ["closed","Closed Comments"]];
   var html='<h2 class="section-title" style="margin-top:4px">History</h2>'+
-    '<p class="section-sub">The latest report is the main report. Old upload history is kept here. A comment missing in the new report is counted Closed in Performance.</p>';
+    '<p class="section-sub">Press a button to see that history. '+
+    'The latest report is the main report. A comment missing in the '+
+    'new report is counted Closed in Performance.</p>'+
+    '<div class="hist-btns">'+buttons.map(function(b){
+      return '<button type="button" data-history-view="'+b[0]+
+        '" aria-pressed="'+(view===b[0])+'">'+esc(b[1])+'</button>';
+    }).join("")+
+    '<button type="button" id="history-refresh">'+
+    icon("refresh",16)+' Refresh</button></div>';
+  if(view==="logins") return html+loginHistoryHtml();
+  if(view==="online") return html+onlineNowHtml();
+  if(view==="requests") return html+updateRequestsHtml();
+  if(view==="closed"){
+    if(!cmp || !cmp.missingList || !cmp.missingList.length)
+      return html+'<div class="card empty"><h3>No closed comments</h3>'+
+        '<p>Comments missing in the new report will show here as Closed.</p></div>';
+    return html+'<p class="section-sub">These comments were in the '+
+      'previous report but not in the latest report, so they are '+
+      'counted Closed.</p><div class="comment-list">'+
+      cmp.missingList.slice(0,100).map(function(m){
+        return '<article class="card comment">'+
+          '<div class="meta-grid"><div><span>Panel Number</span><span class="panel-no">'+esc(m.panel||"-")+'</span></div>'+
+          '<div><span>Inspection</span>'+esc(inspectionTypeOf(m))+'</div>'+
+          (locationBadgeText(m)
+            ? '<div><span>Location</span>'+esc(locationBadgeText(m))+'</div>' : '')+
+          '<div><span>Section</span>'+esc(cellStr(m.section)||"-")+'</div>'+
+          '<div><span>Inspector Name</span>'+esc(inspectorOf(m))+'</div></div>'+
+          '<p class="comment-text" style="margin-top:10px"><b>Comment Detail:</b> '+esc(commentDetailOf(m))+'</p>'+
+          '<div class="meta-grid"><div><span>Time / Date</span>'+whenHtml(m)+'</div></div>'+
+          '<span class="chip chip-notfound">Closed</span></article>';
+      }).join("")+'</div>';
+  }
+  /* Upload History */
   if(cmp){
     html+='<div class="grid summary-grid">'+
       [["Total",cmp.total],["New",cmp.newCount],["Existing",cmp.existing],["Updated",cmp.updated],["Closed",cmp.missing]]
@@ -6563,24 +7373,7 @@ function historyHtml(){
       '</div><p class="note">Last comparison: '+esc(cmp.file)+' · '+fmtDateTime(cmp.at)+
       (cmp.first? ' · First report, so every comment is new.':' · Compared with the previous report.')+
       (cmp.duplicates? ' · '+cmp.duplicates+' duplicate comments were removed.':'')+'</p>';
-    if(cmp.missingList && cmp.missingList.length){
-      html+='<h2 class="section-title">Closed comments (missing in new report)</h2>'+
-        '<p class="section-sub">These comments were in the previous report but not in the latest report, so they are counted Closed.</p>'+
-        '<div class="comment-list">'+cmp.missingList.slice(0,100).map(function(m){
-          return '<article class="card comment">'+
-            '<div class="meta-grid"><div><span>Panel Number</span><span class="panel-no">'+esc(m.panel||"-")+'</span></div>'+
-            '<div><span>Inspection</span>'+esc(inspectionTypeOf(m))+'</div>'+
-            (locationBadgeText(m)
-              ? '<div><span>Location</span>'+esc(locationBadgeText(m))+'</div>' : '')+
-            '<div><span>Section</span>'+esc(cellStr(m.section)||"-")+'</div>'+
-            '<div><span>Inspector Name</span>'+esc(inspectorOf(m))+'</div></div>'+
-            '<p class="comment-text" style="margin-top:10px"><b>Comment Detail:</b> '+esc(commentDetailOf(m))+'</p>'+
-            '<div class="meta-grid"><div><span>Time / Date</span>'+whenHtml(m)+'</div></div>'+
-            '<span class="chip chip-notfound">Closed</span></article>';
-        }).join("")+'</div>';
-    }
   }
-  html+='<h2 class="section-title">Upload history</h2>';
   if(!state.uploadHistory.length)
     html+='<div class="card empty"><h3>No uploads yet</h3><p>Every upload, successful or failed, will be recorded here.</p></div>';
   else
@@ -6630,11 +7423,11 @@ function settingsHtml(){
       '<p class="note" style="margin-top:10px">If install does not open, use your browser menu: '+
       '<b>Add to Home Screen</b> / <b>Install App</b>.</p></div>'+
     '<div class="card settings-card">'+sHead("bell","Reminders")+
-      '<p>Reminders show in the Menu only when they are due. They do not show on the Dashboard.</p>'+
+      '<p>Reminders show only on the bell icon on the Dashboard. Click the bell to see the details.</p>'+
       remindRow("backup","Backup Reminder","Every 7 days, download a backup and keep it safe.")+
       remindRow("upload","Upload Reminder","If today's Inspection Report is not uploaded.")+
       remindRow("oldComments","Old Comments Reminder","Comments older than 7 days need focus.")+
-      remindRow("missingData","Missing Data Reminder","Panels with missing Zone, Line, Leadman, Foreman or Segment.")+
+      remindRow("missingData","Missing Data Reminder","Panels with missing Leadman, Foreman or Segment. Zone and Line are not counted.")+
       remindRow("performance","Performance Reminder","End of day: check and share today's Performance report.")+
       '<div style="margin-top:12px"><button class="btn btn-soft" type="button" id="enable-notifications">'+
       icon("bell",16)+' Enable Phone Notifications</button></div></div>'+
@@ -6786,7 +7579,6 @@ function renderApp(){
     : state.tab==="history"&&isFull()? historyHtml()
     : state.tab==="settings"&&isFull()? settingsHtml() : dashboardHtml();
   var currentLabel=(allTabs.filter(function(t){return t[0]===state.tab;})[0]||allTabs[0])[1];
-  var dueCount=isFull()? dueReminders().length : 0;
   function iconBtn(t,cls){
     return '<button class="'+cls+'" data-tab="'+t[0]+'" aria-label="'+t[1]+
       '" title="'+t[1]+'"'+(state.tab===t[0]? ' aria-current="page"':"")+'>'+
@@ -6795,17 +7587,24 @@ function renderApp(){
   $("#app").innerHTML=
   '<header class="topbar"><div class="topbar-in">'+
     '<button class="hamburger" id="menu-open" aria-expanded="'+state.menuOpen+'" '+
-      'aria-label="Open menu'+(dueCount? ", "+dueCount+" reminder(s) due" : "")+'" title="Menu">'+
+      'aria-label="Open menu" title="Menu">'+
       '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'+
-      (dueCount? '<span class="menu-badge" aria-hidden="true">'+dueCount+'</span>' : "")+
       '</button>'+
-    '<div class="brand"><span class="mark">'+digitalLogo(32)+'</span>'+
-    '<div><h1>Digital Book<small>'+esc(currentLabel)+'</small></h1>'+
-    (isFull()
-      ? '<div class="data-times"><span>Data-1: '+fmtDataDateTime(state.masterMeta? state.masterMeta.at : null)+'</span>'+
-        '<span>Data-2: '+fmtDataDateTime(state.inspectionMeta? state.inspectionMeta.at : null)+'</span></div>'
-      : "")+
-    '</div></div>'+topUserHtml()+
+    (state.tab==="dashboard"
+      /* Dashboard header: user Name and Role first, then the
+         Dashboard. No Digital Book title, no Dashboard title. */
+      ? topUserHtml("dash-user")+
+        (isFull()
+          ? '<div class="data-times" style="margin-top:0"><span>Data-1: '+fmtDataDateTime(state.masterMeta? state.masterMeta.at : null)+'</span>'+
+            '<span>Data-2: '+fmtDataDateTime(state.inspectionMeta? state.inspectionMeta.at : null)+'</span></div>'
+          : "")
+      : '<div class="brand"><span class="mark">'+digitalLogo(32)+'</span>'+
+        '<div><h1>Digital Book<small>'+esc(currentLabel)+'</small></h1>'+
+        (isFull()
+          ? '<div class="data-times"><span>Data-1: '+fmtDataDateTime(state.masterMeta? state.masterMeta.at : null)+'</span>'+
+            '<span>Data-2: '+fmtDataDateTime(state.inspectionMeta? state.inspectionMeta.at : null)+'</span></div>'
+          : "")+
+        '</div></div>'+topUserHtml())+
     '<div class="top-corner">'+dataStatusHtml()+
     '<div class="top-actions">'+
       (state.tab!=="dashboard"
@@ -6832,7 +7631,6 @@ function renderApp(){
           (state.tab===t[0]? ' aria-current="page"':"")+'>'+
           '<span class="drawer-icon">'+icon(t[2],20)+'</span>'+t[1]+badge+'</button>';
       }).join("")+'</nav>'+
-      remindersHtml()+
       '<div class="drawer-foot">'+themeToggleHtml()+
       '<button class="drawer-item" id="drawer-logout-btn">'+
         '<span class="drawer-icon">'+icon("logout",20)+'</span>Logout</button>'+
@@ -6906,7 +7704,8 @@ function showCommentDetail(index){
     ["Inspection Time / Date",whenTextOf(inspectionStartParts(c))],
     ["Comment Time / Date",whenTextOf(commentWhenParts(c))],
     ["Category",CAT_BY_ID[c.category]?CAT_BY_ID[c.category].name:c.category],
-    ["Leadman / Team",c.leadman],["Segment",c.segment||c.panelType],
+    ["Leadman / Team",c.leadman],["Foreman",c.foreman||"-"],
+    ["Starting Date",c.startingDate||"-"],["Segment",c.segment||c.panelType],
     ["Sales Order",c.salesOrder||"-"],["Suffix",c.suffix||"-"],
     ["Defect Code",c.defectCode||"-"],["Sub-Defect",c.subDefect||"-"],
     ["Comment Status",c.commentStatus||"-"],["Workflow Status",c.workflowStatus||"-"],
@@ -6972,7 +7771,28 @@ function bindAppEvents(){
     b.addEventListener("click",function(){ sbPullData({toast:true}); });
   });
   document.querySelectorAll("[data-tab]").forEach(function(b){
-    b.addEventListener("click",function(){ goTab(b.getAttribute("data-tab")); });
+    b.addEventListener("click",function(){
+      var tab=b.getAttribute("data-tab");
+      goTab(tab);
+      if(tab==="history" || tab==="dashboard") loadActivity(true);
+    });
+  });
+  document.querySelectorAll("[data-history-view]").forEach(function(b){
+    b.addEventListener("click",function(){
+      state.historyView=b.getAttribute("data-history-view");
+      render(); loadActivity(true);
+    });
+  });
+  var historyRefresh=$("#history-refresh");
+  if(historyRefresh) historyRefresh.addEventListener("click",function(){
+    toast("Refreshing history...");
+    loadActivity(true);
+    if(sbSessionActive()) sbPullData({preserveScroll:true});
+  });
+  document.querySelectorAll("[data-request-done]").forEach(function(b){
+    b.addEventListener("click",function(){
+      markUpdateRequestDone(b.getAttribute("data-request-done"));
+    });
   });
   document.querySelectorAll("[data-theme-toggle]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -7016,18 +7836,20 @@ function bindAppEvents(){
   var notifBtn=$("#enable-notifications");
   if(notifBtn) notifBtn.addEventListener("click",function(){
     if(!("Notification" in window)){
-      toast("Phone notifications are not available in this browser. Reminders will show in the Menu.");
+      toast("Phone notifications are not available in this browser. Reminders will show on the Dashboard bell.");
       return;
     }
     Notification.requestPermission().then(function(perm){
       toast(perm==="granted"
         ? "Notifications are on. Due reminders will also show as phone notifications."
-        : "Notifications are not allowed. Reminders will show in the Menu.");
+        : "Notifications are not allowed. Reminders will show on the Dashboard bell.");
     });
   });
-  var reminderBackup=$("#reminder-backup");
-  if(reminderBackup) reminderBackup.addEventListener("click",function(){
-    downloadBackupFile();
+  document.querySelectorAll("[data-trend-range]").forEach(function(b){
+    b.addEventListener("click",function(){
+      state.trendRange=b.getAttribute("data-trend-range");
+      userPrefs.trendRange=state.trendRange; savePrefs(); render();
+    });
   });
   /* Performance events */
   document.querySelectorAll("[data-perf-quick]").forEach(function(b){
@@ -7137,14 +7959,19 @@ function bindAppEvents(){
   document.querySelectorAll("[data-img-copy]").forEach(function(b){
     b.addEventListener("click",function(){
       var t=reportTarget(b.getAttribute("data-img-copy"));
-      if(t) copyCanvas(drawLeadmanCanvas(t.group,t.dept)); });
+      if(!t) return;
+      var items=reportPictureItems(t.group,t.dept,null,
+        leadmanReportFileName(t.group,t.dept,"png"));
+      if(items.length>1){
+        downloadPictureItems(items);
+        toast("More than 15 comments: 2 pictures downloaded instead of copy, so both parts stay together.");
+      } else copyCanvas(items[0].canvas); });
   });
   document.querySelectorAll("[data-img-download]").forEach(function(b){
     b.addEventListener("click",function(){
       var t=reportTarget(b.getAttribute("data-img-download"));
-      if(t) downloadCanvas(drawLeadmanCanvas(t.group,t.dept),
-        safeFileName(t.group.name)+"-"+
-        safeFileName(t.dept? t.dept+"-Comments" : "Complete-Report")+".png"); });
+      if(t) downloadPictureItems(reportPictureItems(t.group,t.dept,null,
+        leadmanReportFileName(t.group,t.dept,"png"))); });
   });
   document.querySelectorAll("[data-pdf]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -7169,12 +7996,28 @@ function bindAppEvents(){
   if(waSeqSkipBtn) waSeqSkipBtn.addEventListener("click",function(){ waSeqSkip(); });
   var waSeqStopBtn=$("#wa-seq-stop");
   if(waSeqStopBtn) waSeqStopBtn.addEventListener("click",function(){ waSeqStop(); });
+  var dashRefresh=$("#dash-refresh");
+  if(dashRefresh) dashRefresh.addEventListener("click",function(){
+    if(sbSessionActive()){
+      toast("Refreshing latest data...");
+      sbLastCheckAt=Date.now();
+      sbPullData({toast:true,preserveScroll:true});
+      loadActivity(true);
+    } else {
+      render();
+      toast("This device data is refreshed. Login with your Supabase account for online data.");
+    }
+  });
+  var dashRequest=$("#dash-request-update");
+  if(dashRequest) dashRequest.addEventListener("click",requestReportUpdate);
+  var dashBell=$("#dash-reminders");
+  if(dashBell) dashBell.addEventListener("click",openReminders);
   var dataStatusBtn=$("#data-status-btn");
   if(dataStatusBtn) dataStatusBtn.addEventListener("click",function(){
     var info=dataStatusInfo();
-    if(info.kind==="bad" && sbSessionActive() && !sbPulling){
+    if(sbSessionActive() && !sbPulling){
       toast("Checking for updated data...");
-      sbPullData();
+      sbPullData({preserveScroll:true});
     } else toast(info.title);
   });
   document.querySelectorAll("[data-wa-send-missing]").forEach(function(b){
@@ -7860,23 +8703,54 @@ try{
     {type:"application/manifest+json"}));
   document.head.appendChild(mLink);
 }catch(e){}
-/* Coming back to the page (or internet returning) loads the latest
-   Supabase data again, so data uploaded on another device appears
-   without logout/login. Dashboard only, so typing is never disturbed. */
-function sbMaybeRepull(){
+/* Auto-update check: every minute (and when coming back to the
+   page) the page quietly asks Supabase only for the data update
+   times. If a newer report was uploaded - for example by the
+   automatic backend update - the new data loads by itself, on any
+   option, without logout/login or pressing Refresh. Before this,
+   an open page only reloaded when it regained focus on the
+   Dashboard, so a report updated in the background did not show
+   until the user refreshed or logged in again. Typing, an open
+   report picture, the menu, or an upload in progress are never
+   disturbed: the check simply waits for the next minute. */
+function sbCheckForNewData(){
   if(!sbSessionActive() || sbPulling || uploadBusy) return;
-  if(state.tab!=="dashboard" || state.menuOpen) return;
   if(document.visibilityState && document.visibilityState!=="visible") return;
-  if(Date.now()-sbLastPullAt<60000) return;
+  if(Date.now()-sbLastCheckAt<30000) return;
+  if(state.menuOpen) return;
   var ae=document.activeElement;
   if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||"")) return;
   if($("#modal-root") && $("#modal-root").innerHTML) return;
-  sbPullData();
+  sbLastCheckAt=Date.now();
+  sbEnsureFreshToken().then(function(token){
+    var kinds=["inspection","master","history"];
+    return Promise.all(kinds.map(function(kind){
+      return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+
+        "?id=eq.1&select=updated_at",{token:token})
+      .then(function(rows){
+        return {kind:kind,at:rows && rows[0] && rows[0].updated_at
+          ? Date.parse(rows[0].updated_at)||0 : 0};
+      });
+    }));
+  }).then(function(found){
+    var newer=found.some(function(f){
+      return f.at && sbRemoteAt[f.kind] && f.at>sbRemoteAt[f.kind]+1000;
+    });
+    var unknown=found.some(function(f){ return f.at && !sbRemoteAt[f.kind]; });
+    found.forEach(function(f){ if(f.at) sbRemoteAt[f.kind]=f.at; });
+    if(newer) sbPullData({autoNew:true,preserveScroll:true});
+    else if(unknown && !state.comments.length && !state.master)
+      sbPullData({preserveScroll:true});
+  }).catch(function(){ /* next minute tries again */ });
 }
-document.addEventListener("visibilitychange",sbMaybeRepull);
-window.addEventListener("focus",sbMaybeRepull);
-window.addEventListener("online",sbMaybeRepull);
-window.addEventListener("pageshow",sbMaybeRepull);
+document.addEventListener("visibilitychange",sbCheckForNewData);
+window.addEventListener("focus",sbCheckForNewData);
+window.addEventListener("online",sbCheckForNewData);
+window.addEventListener("pageshow",sbCheckForNewData);
+setInterval(function(){
+  touchLoginRow(); /* keep "online now" fresh in History */
+  sbCheckForNewData();
+},60000);
 loadState().then(function(){
   /* Secure system: older versions preloaded a report and WhatsApp
      numbers inside the page code. That data is deleted from this

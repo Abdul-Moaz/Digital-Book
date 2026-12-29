@@ -959,6 +959,83 @@ input,select,textarea{background:var(--card)}
   .trend-card{padding:14px}
   .rep-table td.rep-when{font-size:11px;padding:5px 4px!important}
 }
+
+/* ===== New comments, sending timers, MI selection, show/hide ===== */
+.top-bell{position:relative}
+.top-bell .bell-count{position:absolute;top:-7px;right:-7px;min-width:21px;height:21px;padding:0 5px;
+  border-radius:999px;background:#c0392b;color:#fff;font-size:11.5px;font-weight:800;
+  display:grid;place-items:center;border:2px solid #0b2a5e;line-height:1}
+.chart-head{display:flex;align-items:flex-start;gap:10px}
+.chart-head h3{flex:1 1 auto}
+.hide-btn{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--muted);
+  border-radius:999px;padding:4px 11px;font-size:12px;font-weight:800;min-height:32px}
+.hide-btn:hover{border-color:#0891b2;color:var(--ink)}
+.hide-row{display:flex;justify-content:flex-end;margin-bottom:4px}
+.customize-list{display:grid;gap:8px;margin-top:12px}
+.customize-row{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);
+  border-radius:13px;padding:10px 13px;font-weight:800;font-size:14px}
+.customize-row .spacer{margin-left:auto}
+.customize-row.is-hidden{opacity:.62}
+.changes-card,.timer-card{padding:16px;margin-bottom:14px}
+.changes-head,.timer-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.changes-head h3,.timer-head h3{margin:0;font-size:17px;flex:1 1 auto}
+.changes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin-top:12px}
+.change-stat{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;background:var(--card)}
+.change-stat b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.change-stat span{font-weight:800;font-size:13px}
+.change-stat small{display:block;color:var(--muted);font-weight:700;margin-top:2px;line-height:1.4}
+.change-stat.new{border-color:rgba(192,57,43,.55);background:var(--redbg)}
+.change-stat.cleared{border-color:rgba(14,159,110,.55);background:var(--softg)}
+.changes-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.new-chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;
+  background:#c0392b;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.03em}
+.mi-chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;
+  background:var(--amberbg);color:var(--amber);border:1px solid var(--amber);
+  font-size:11.5px;font-weight:800}
+.timer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:12px}
+.timer-slot{border:1.5px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--card)}
+.timer-slot .t-time{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+.timer-slot .t-status{font-weight:800;font-size:13px;margin-top:3px}
+.timer-slot .t-sub{color:var(--muted);font-weight:700;font-size:12px;margin-top:1px;line-height:1.4}
+.timer-slot.sent{border-color:rgba(14,159,110,.65);background:var(--softg)}
+.timer-slot.sent .t-status{color:#0b7a55}
+.timer-slot.now{border-color:#c0392b;background:var(--redbg);box-shadow:0 0 0 2px rgba(192,57,43,.22)}
+.timer-slot.now .t-status{color:#b91c1c}
+.timer-slot.missed{border-color:rgba(183,121,31,.65);background:var(--amberbg)}
+.timer-slot.missed .t-status{color:var(--amber)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .timer-slot.sent .t-status{color:#6ee7b7}}
+:root[data-theme="dark"] .timer-slot.sent .t-status{color:#6ee7b7}
+.mi-panel{padding:16px;margin-bottom:14px;border:1.5px solid rgba(192,57,43,.5)}
+.mi-panel h3{margin:0 0 4px;font-size:17px}
+.mi-filters{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0}
+.mi-filters button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:999px;padding:7px 15px;font-weight:800;min-height:38px}
+.mi-filters button[aria-pressed="true"]{background:linear-gradient(120deg,#c0392b,#b45309);color:#fff;border-color:transparent}
+.mi-list{display:grid;gap:9px}
+.mi-row{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.mi-row.is-selected{border-color:rgba(14,159,110,.65)}
+.mi-row .mi-meta{color:var(--muted);font-size:12.5px;font-weight:800;line-height:1.55}
+.mi-row .mi-text{font-weight:800;font-size:15px;line-height:1.5;margin:4px 0 10px;overflow-wrap:anywhere}
+.mi-choose{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mi-choose .mi-q{font-weight:800;font-size:13px;color:var(--muted)}
+.mi-pick{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:12px;
+  padding:9px 15px;font-weight:800;min-height:44px}
+.mi-pick[aria-pressed="true"]{background:linear-gradient(120deg,#0e9f6e,#0b7a55);color:#fff;border-color:transparent}
+.mi-pick:disabled{opacity:.5;cursor:default}
+.mi-saved{font-weight:800;font-size:13px;color:#0b7a55}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mi-saved{color:#6ee7b7}}
+:root[data-theme="dark"] .mi-saved{color:#6ee7b7}
+.bay-legend{display:grid;gap:7px;margin-top:6px}
+.bay-legend-row{display:grid;grid-template-columns:auto minmax(64px,auto) 1fr auto;gap:9px;align-items:center;
+  font-size:13px;font-weight:800}
+.bay-legend-row .dot{width:15px;height:15px;border-radius:5px}
+.bay-splitbar{display:flex;height:11px;border-radius:99px;overflow:hidden;background:var(--soft)}
+.bay-splitbar i{display:block;height:100%}
+.factory-total-pill{display:inline-block;border-radius:999px;padding:1px 10px;margin-left:7px;
+  background:var(--soft);font-size:12px;font-weight:800;text-decoration:none}
+.rep-foot{flex-wrap:nowrap;align-items:baseline}
+.rep-foot .rep-updated{white-space:nowrap}
+@media (max-width:640px){.rep-foot{flex-wrap:wrap}.rep-foot .rep-updated{white-space:normal}}
 </style>
 </head>
 <body>
@@ -997,12 +1074,14 @@ var CAT_BY_ID = {}; CATEGORIES.forEach(function(c){ CAT_BY_ID[c.id]=c; });
 
 var state = {
   comments: [], master: null, inspectionMeta: null, masterMeta: null,
+  inspectionRaw: null, miAssignments: {}, sendLog: [],
+  miOpen: false, miFilter: "all",
   uploadHistory: [], commentHistory: {}, lastComparison: null,
   performanceLog: [], perfRange: {from:"",to:"",quick:"today"},
   trendRange: "day", historyView: "logins", updateRequests: [],
   tab: "dashboard", showLimit: 100, menuOpen: false,
-  selectedCharts: { leadmen:true, categories:true, defects:true, "bay-donut":true, "bay-factory":true, "bay-leadmen":true },
-  filters: { q:"", category:"all", status:"all", leadman:"all", bay:"all", defect:"all", team:"all" },
+  selectedCharts: { "wiring-leadmen":true, "assembly-leadmen":true, categories:true, defects:true, "bay-donut":true, "bay-factory":true, "bay-leadmen":true },
+  filters: { q:"", category:"all", status:"all", leadman:"all", bay:"all", defect:"all", team:"all", change:"all" },
   masterSearch: { method:"panels", methodOpen:false, customizeOpen:false, searched:false,
     panels:[{salesOrder:"",suffix:""}], ranges:[{salesOrder:"",from:"",to:""}] }
 };
@@ -1162,7 +1241,7 @@ function ageBandOf(c){
    who updated it, with the date and time it was generated. */
 function reportFooterText(){
   var v=riyadhParts(Date.now());
-  return "Updated by Moaz \u00b7 "+v.day+" "+v.month+" "+v.year+
+  return "Updated by Abdul Moaz \u00b7 "+v.day+" "+v.month+" "+v.year+
     " at "+v.hour+":"+v.minute+" "+v.dayPeriod;
 }
 function drawReportFooter(ctx,W,y){
@@ -1296,6 +1375,293 @@ function digitalLogo(size){
     '</svg>';
 }
 
+
+/* ================= New / Closed comments, MI selection, timers =================
+   New = in the latest report, was not in the last report.
+   Closed / Cleared = was in the last report and now is Ready for
+   QC Review, or is not available in the new report.
+   MI (Material Issue): Admin selects the responsible leadman
+   (the panel's Wiring or Assembly leadman); the selection saves
+   automatically. Sending timers: 5 duty-time windows a day; when
+   data is sent from the system the window is marked Sent by itself. */
+function commentKey(c){
+  if(c && cellStr(c.commentId)) return "id:"+cellStr(c.commentId);
+  return "x:"+[c.panel,c.section,defectCodeOf(c.defectCode),c.subDefect,
+    c.commentText,c.commentDate].map(cellStr).join("|");
+}
+function commentSnapshot(c,reason){
+  return {commentId:c.commentId||"",key:commentKey(c),panel:c.panel||"",
+    salesOrder:c.salesOrder||"",suffix:c.suffix||"",code:c.code||defectCodeOf(c.defectCode),
+    defectCode:c.defectCode||"",section:c.section||"",stage:c.stage||"",
+    inspectionType:c.inspectionType||"",inspectionId:c.inspectionId||"",
+    inspectionDate:c.inspectionDate||"",commentDate:c.commentDate||"",
+    inspector:c.inspector||"",author:c.author||"",subDefect:c.subDefect||"",
+    commentStatus:c.commentStatus||"",commentText:c.commentText||"",
+    leadman:c.leadman||"",team:c.team||"",category:c.category||"",
+    workflowStatus:c.workflowStatus||"",bay:c.bay||"",zone:c.zone||"",
+    line:c.line||"",startingDate:c.startingDate||"",reason:reason||""};
+}
+function latestChanges(){
+  var cmp=state.lastComparison||null;
+  var empty={cmp:null,first:false,newList:[],readyList:[],missingList:[],
+    closedList:[],newCount:0,readyCount:0,missingCount:0,closedCount:0};
+  if(!cmp) return empty;
+  if(cmp.first) return {cmp:cmp,first:true,newList:[],readyList:[],
+    missingList:[],closedList:[],newCount:0,readyCount:0,
+    missingCount:0,closedCount:0};
+  var newList;
+  if(Array.isArray(cmp.newIds)){
+    var ids={}; cmp.newIds.forEach(function(k){ ids[k]=true; });
+    newList=state.comments.filter(function(c){ return ids[commentKey(c)]; });
+  } else {
+    newList=state.comments.filter(function(c){ return c.change==="New"; });
+  }
+  var readyList=Array.isArray(cmp.readyList)? cmp.readyList : [];
+  var missingList=Array.isArray(cmp.missingList)? cmp.missingList : [];
+  return {cmp:cmp,first:false,newList:newList,readyList:readyList,
+    missingList:missingList,closedList:readyList.concat(missingList),
+    newCount:newList.length,readyCount:readyList.length,
+    missingCount:missingList.length,
+    closedCount:readyList.length+missingList.length};
+}
+function isNewComment(c){
+  var ch=latestChanges();
+  if(!ch.cmp || ch.first) return false;
+  if(Array.isArray(ch.cmp.newIds)) return ch.cmp.newIds.indexOf(commentKey(c))>-1;
+  return c.change==="New";
+}
+function displayCommentText(c){
+  return (isNewComment(c)? "NEW: " : "")+commentDetailOf(c);
+}
+function newCountForLeadman(name){
+  return latestChanges().newList.filter(function(c){
+    return (c.leadman||"Not Found")===name &&
+      (c.category==="prod" || c.category==="label");
+  }).length;
+}
+/* ---- MI (Material Issue) responsible leadman selection ---- */
+function miComments(){
+  return state.comments.filter(function(c){ return c.code==="MI"; })
+    .slice().sort(function(a,b){
+      return String(a.panel).localeCompare(String(b.panel),undefined,{numeric:true}) ||
+        String(a.section).localeCompare(String(b.section),undefined,{numeric:true});
+    });
+}
+function miAssignmentOf(c){
+  return (state.miAssignments||{})[commentKey(c)] || null;
+}
+function miUnassignedCount(){
+  return miComments().filter(function(c){ return !miAssignmentOf(c); }).length;
+}
+function miAssignedGroups(){
+  var map={};
+  miComments().forEach(function(c){
+    var a=miAssignmentOf(c); if(!a) return;
+    var key=a.team+"|"+a.leadman;
+    if(!map[key]) map[key]={name:a.leadman,team:a.team,total:0,comments:[]};
+    map[key].total++; map[key].comments.push(c);
+  });
+  return Object.keys(map).map(function(k){ return map[k]; })
+    .sort(function(a,b){ return b.total-a.total ||
+      a.name.localeCompare(b.name) || a.team.localeCompare(b.team); });
+}
+function miCountForLeadman(name){
+  return miComments().filter(function(c){
+    var a=miAssignmentOf(c); return a && a.leadman===name;
+  }).length;
+}
+var historySyncTimer=null;
+function scheduleHistorySync(){
+  /* Quiet auto-save of MI selections / sending record to Supabase. */
+  saveState();
+  if(!sbCanWriteData()) return;
+  clearTimeout(historySyncTimer);
+  historySyncTimer=setTimeout(function(){
+    sbPushData(["history"],"Data").catch(function(){});
+  },1200);
+}
+/* ---- Sending timers (Asia/Riyadh duty time) ---- */
+var SEND_WINDOWS=[
+  {id:"t1",label:"7:45 - 8:00 AM",start:7*60+45,end:8*60},
+  {id:"t2",label:"9:45 - 10:00 AM",start:9*60+45,end:10*60},
+  {id:"t3",label:"11:30 - 11:45 AM",start:11*60+30,end:11*60+45},
+  {id:"t4",label:"1:30 - 1:45 PM",start:13*60+30,end:13*60+45},
+  {id:"t5",label:"3:45 - 4:00 PM",start:15*60+45,end:16*60}
+];
+function riyadhNowParts(){
+  var parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",
+    weekday:"long",hour:"numeric",minute:"numeric",hour12:false})
+    .formatToParts(new Date());
+  var v={}; parts.forEach(function(x){ v[x.type]=x.value; });
+  var hour=Number(v.hour)%24, minute=Number(v.minute);
+  return {weekday:v.weekday,hour:hour,minute:minute,minutes:hour*60+minute};
+}
+function sendEntryFor(dateKey,windowId){
+  return (state.sendLog||[]).filter(function(e){
+    return e.date===dateKey && e.window===windowId;
+  })[0] || null;
+}
+function timerStatus(){
+  var now=riyadhNowParts(), dateKey=riyadhDateKey(Date.now());
+  var friday=now.weekday==="Friday";
+  var slots=SEND_WINDOWS.map(function(w){
+    var entry=sendEntryFor(dateKey,w.id);
+    var status=entry? "sent"
+      : friday? "off"
+      : now.minutes>=w.start && now.minutes<w.end? "now"
+      : now.minutes>=w.end? "missed" : "upcoming";
+    return {id:w.id,label:w.label,start:w.start,end:w.end,
+      status:status,entry:entry};
+  });
+  var active=slots.filter(function(x){ return x.status==="now"; })[0]||null;
+  var next=slots.filter(function(x){
+    return x.status==="upcoming" || x.status==="now";
+  })[0]||null;
+  return {now:now,dateKey:dateKey,friday:friday,slots:slots,
+    active:active,next:next,
+    sentCount:slots.filter(function(x){ return x.status==="sent"; }).length};
+}
+function fmtClockMinutes(mins){
+  var h=Math.floor(mins/60), m=mins%60, ap=h>=12? "PM" : "AM";
+  return (h%12||12)+":"+(m<10?"0":"")+m+" "+ap;
+}
+/* Called automatically whenever data is sent from the system
+   (Share Picture / PDF, one-by-one sending, WhatsApp send).
+   Sending up to 30 minutes before a window, inside it, or late
+   before the next window marks that window Sent by itself. */
+function markDataSent(kind,leadman){
+  if(!isFull()) return null;
+  var now=riyadhNowParts();
+  if(now.weekday==="Friday") return null;
+  var win=null, i, w;
+  for(i=0;i<SEND_WINDOWS.length;i++){
+    w=SEND_WINDOWS[i];
+    if(now.minutes>=w.start-30 && now.minutes<w.end){ win=w; break; }
+  }
+  if(!win) for(i=0;i<SEND_WINDOWS.length;i++){
+    w=SEND_WINDOWS[i];
+    var until=(i+1<SEND_WINDOWS.length)? SEND_WINDOWS[i+1].start-30 : 17*60;
+    if(now.minutes>=w.end && now.minutes<until){ win=w; break; }
+  }
+  if(!win) return null;
+  var dateKey=riyadhDateKey(Date.now());
+  if(!Array.isArray(state.sendLog)) state.sendLog=[];
+  var entry=sendEntryFor(dateKey,win.id);
+  if(!entry){
+    entry={date:dateKey,window:win.id,at:Date.now(),lastAt:Date.now(),
+      count:0,leadmen:{},kinds:{}};
+    state.sendLog.push(entry);
+    state.sendLog=state.sendLog.slice(-200);
+  }
+  entry.lastAt=Date.now(); entry.count=(entry.count||0)+1;
+  if(leadman) entry.leadmen[leadman]=(entry.leadmen[leadman]||0)+1;
+  if(kind) entry.kinds[kind]=(entry.kinds[kind]||0)+1;
+  scheduleHistorySync();
+  return win;
+}
+function sentAfterReport(){
+  if(!state.inspectionMeta) return false;
+  return (state.sendLog||[]).some(function(e){
+    return e.lastAt && e.lastAt>=state.inspectionMeta.at;
+  });
+}
+/* ---- Dashboard show / hide ---- */
+function dashHidden(id){
+  return !!(isFull() && userPrefs.dashboardHidden &&
+    userPrefs.dashboardHidden[id]);
+}
+function hideBtnHtml(id,label){
+  if(!isFull()) return "";
+  return '<button type="button" class="hide-btn" data-dash-hide="'+id+
+    '" title="Hide '+esc(label)+' from Dashboard" aria-label="Hide '+
+    esc(label)+' from Dashboard">Hide</button>';
+}
+function dashboardSections(){
+  return [
+    {id:"kpis",label:"KPI Numbers"},
+    {id:"changes",label:"New / Closed Comments"},
+    {id:"timers",label:"Sending Timers"},
+    {id:"trend",label:"Comments Up / Down Graph"},
+    {id:"wiring-leadmen",label:"Wiring Leadman-wise Comments"},
+    {id:"assembly-leadmen",label:"Assembly Leadman-wise Comments"},
+    {id:"categories",label:"Comments by Category"},
+    {id:"defects",label:"Defect Codes (AF / WF / LF / MI)"},
+    {id:"bay-donut",label:"Comments by Bay (Donut)"},
+    {id:"bay-factory",label:"Factory Open Comments (Wiring + Assembly)"},
+    {id:"bay-card-Bay-1",label:"Bay 1 - Open Comments"},
+    {id:"bay-card-Bay-2",label:"Bay 2 - Open Comments"},
+    {id:"bay-card-Bay-3",label:"Bay 3 - Open Comments"},
+    {id:"bay-card-Bay-5",label:"Bay 5 - Open Comments"}
+  ];
+}
+function normalizeSelectedCharts(obj){
+  var out={"wiring-leadmen":true,"assembly-leadmen":true,categories:true,
+    defects:true,"bay-donut":true,"bay-factory":true,"bay-leadmen":true};
+  if(obj && typeof obj==="object"){
+    Object.keys(out).forEach(function(k){
+      if(obj[k]!=null) out[k]=!!obj[k];
+    });
+    if(obj.leadmen!=null){
+      out["wiring-leadmen"]=!!obj.leadmen;
+      out["assembly-leadmen"]=!!obj.leadmen;
+    }
+  }
+  return out;
+}
+/* Download the latest uploaded Inspection Report as Excel,
+   named inspection-report. The exact uploaded sheet rows are kept
+   on upload; for a report uploaded before this option, the same
+   columns are rebuilt from the saved comments. */
+var INSPECTION_EXPORT_COLS=[
+  ["Inspection ID","inspectionId"],["Comment ID","commentId"],
+  ["FG Number","fg"],["Inspection Date","inspectionDate"],
+  ["Inspector","inspector"],["Stage","stage"],
+  ["Inspection Type","inspectionType"],["Inspection Status","inspectionStatus"],
+  ["Inspection Panel Type","inspectionPanelType"],["Sales Order","salesOrder"],
+  ["Suffix","suffix"],["Client","client"],["Project","project"],
+  ["Segment Usage","segUsage"],["FG Description","fgDesc"],
+  ["Comment Date","commentDate"],["Comment Author","author"],
+  ["Comment Status","commentStatus"],["Comment Text","commentText"],
+  ["Section","section"],["Defect Code","defectCode"],["Sub Defect","subDefect"],
+  ["Grade","grade"],["Comment Panel Type","commentPanelType"],
+  ["Comment Panel Count","commentPanelCount"],["Attached Files","attachedFiles"],
+  ["Workflow Department","workflowDept"],["Workflow Status","workflowStatus"],
+  ["Workflow Replies","workflowReplies"],["Reply Files","replyFiles"],
+  ["Latest Reply","latestReply"]
+];
+function downloadLatestInspectionReport(){
+  if(!state.comments.length && !state.inspectionRaw){
+    toast("No Inspection Report uploaded yet.");
+    return;
+  }
+  if(!window.XLSX){
+    toast("Excel maker could not load. Please check your internet connection and reload this page.");
+    return;
+  }
+  var rows, sheetName="Inspection Report";
+  if(state.inspectionRaw && Array.isArray(state.inspectionRaw.rows) &&
+     state.inspectionRaw.rows.length){
+    rows=state.inspectionRaw.rows;
+    sheetName=state.inspectionRaw.sheet||sheetName;
+  } else {
+    rows=[INSPECTION_EXPORT_COLS.map(function(c){ return c[0]; })].concat(
+      state.comments.map(function(c){
+        return INSPECTION_EXPORT_COLS.map(function(col){
+          return cellStr(c[col[1]]);
+        });
+      }));
+  }
+  var ws=XLSX.utils.aoa_to_sheet(rows);
+  var head=rows[0]||[];
+  ws["!cols"]=head.map(function(h){
+    return {wch:Math.max(14,Math.min(42,String(h||"").length+5))};
+  });
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,sheetName.slice(0,31));
+  XLSX.writeFile(wb,"inspection-report.xlsx");
+  toast("Latest Inspection Report downloaded: inspection-report.xlsx");
+}
+
 /* ---------------- browser storage (this browser only) ---------------- */
 var DB_NAME="comments-management-system", DB_STORE="kv", STATE_KEY="cms_state_v1";
 function idbOpen(){ return new Promise(function(res,rej){
@@ -1327,6 +1693,8 @@ function saveState(){
     });
   }
   var data={ comments:state.comments, master:masterForSave, inspectionMeta:state.inspectionMeta,
+    inspectionRaw:state.inspectionRaw, miAssignments:state.miAssignments,
+    sendLog:(state.sendLog||[]).slice(-200),
     masterMeta:state.masterMeta, uploadHistory:state.uploadHistory.slice(0,60),
     performanceLog:(state.performanceLog||[]).slice(-400),
     commentHistory:state.commentHistory, lastComparison:state.lastComparison,
@@ -1339,7 +1707,7 @@ function saveState(){
 function loadState(){
   return idbGet(STATE_KEY).catch(function(){ return null; }).then(function(data){
     if(!data){ try{ data=JSON.parse(localStorage.getItem(STATE_KEY)||"null"); }catch(e){ data=null; } }
-    if(data){ ["comments","master","inspectionMeta","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison","updateRequests"]
+    if(data){ ["comments","master","inspectionMeta","inspectionRaw","miAssignments","sendLog","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison","updateRequests"]
       .forEach(function(k){ if(data[k]!=null) state[k]=data[k]; });
       /* Older versions preloaded a report into the page code. That data
          is deleted on open (see start) - it must never stay on a device. */
@@ -1359,7 +1727,7 @@ var ACCOUNTS_KEY="cms_accounts_v1", SESSION_KEY="cms_session_v1",
    theme, selected charts, reminders and performance range are saved
    per account and come back when the app / page opens next time. */
 function loadPrefs(username){
-  var base={theme:"system",searchMethod:"panels",selectedCharts:null,
+  var base={theme:"system",searchMethod:"panels",selectedCharts:null,dashboardHidden:{},
     reminders:{backup:true,upload:true,oldComments:true,missingData:true,performance:true},
     lastBackupAt:0,perfQuick:"today",perfFrom:"",perfTo:"",notified:{},trendRange:"day"};
   try{
@@ -1450,7 +1818,7 @@ function startSession(username,role,displayName,roleTitle,extra){
   smartViewFields=loadSmartViewFields(username);
   userPrefs=loadPrefs(username);
   applyTheme();
-  if(userPrefs.selectedCharts) state.selectedCharts=userPrefs.selectedCharts;
+  state.selectedCharts=normalizeSelectedCharts(userPrefs.selectedCharts);
   if(userPrefs.searchMethod==="panels"||userPrefs.searchMethod==="ranges")
     state.masterSearch.method=userPrefs.searchMethod;
   if(userPrefs.commentFilters){
@@ -1500,6 +1868,7 @@ function logout(){
   }
   currentUser=null; smartColumns=null; smartViewFields=null; state.menuOpen=false; state.tab="dashboard";
   waSeq={names:[],index:0,done:{},busy:false};
+  miSeq={names:[],index:0,done:{},busy:false};
   supabaseUsers=null;
   /* Secure system: after a Supabase logout, remove the cached data from
      this device. It loads again from Supabase on the next login, so a
@@ -1987,6 +2356,8 @@ function sbLocalKindHasData(kind){
   if(kind==="master") return !!(state.master || state.masterMeta);
   return !!((state.uploadHistory||[]).length ||
     (state.performanceLog||[]).length ||
+    Object.keys(state.miAssignments||{}).length ||
+    (state.sendLog||[]).length ||
     Object.keys(state.commentHistory||{}).length);
 }
 function sbLocalKindAt(kind){
@@ -2004,6 +2375,8 @@ function sbRemoteKindHasData(kind,row){
   if(kind==="master") return !!(pay.master || pay.masterMeta);
   return !!((pay.uploadHistory||[]).length ||
     (pay.performanceLog||[]).length ||
+    Object.keys(pay.miAssignments||{}).length ||
+    (pay.sendLog||[]).length ||
     Object.keys(pay.commentHistory||{}).length);
 }
 function sbCanWriteData(){ return sbSessionActive() && isFull(); }
@@ -2069,12 +2442,15 @@ function masterWithoutLoose(){
 }
 function sbPayload(kind){
   if(kind==="inspection") return {comments:state.comments,
-    inspectionMeta:state.inspectionMeta,lastComparison:state.lastComparison};
+    inspectionMeta:state.inspectionMeta,lastComparison:state.lastComparison,
+    inspectionRaw:state.inspectionRaw};
   if(kind==="master") return {master:masterWithoutLoose(),
     masterMeta:state.masterMeta};
   return {uploadHistory:state.uploadHistory.slice(0,60),
     performanceLog:(state.performanceLog||[]).slice(-400),
     commentHistory:state.commentHistory,
+    miAssignments:state.miAssignments||{},
+    sendLog:(state.sendLog||[]).slice(-200),
     updateRequests:(state.updateRequests||[]).slice(0,60)};
 }
 /* The one auto-save: called automatically after an Excel upload is
@@ -2153,6 +2529,7 @@ function sbPushData(kinds,label,opts){
 function wipeLocalDataCache(){
   state.comments=[]; state.master=null;
   state.inspectionMeta=null; state.masterMeta=null;
+  state.inspectionRaw=null; state.miAssignments={}; state.sendLog=[];
   state.uploadHistory=[]; state.performanceLog=[];
   state.commentHistory={}; state.lastComparison=null;
   state.updateRequests=[];
@@ -2254,6 +2631,7 @@ function sbPullData(opts){
     state.comments=insp? (insp.comments||[]) : [];
     state.inspectionMeta=insp? (insp.inspectionMeta||null) : null;
     state.lastComparison=insp? (insp.lastComparison||null) : null;
+    state.inspectionRaw=insp? (insp.inspectionRaw||null) : null;
     var mast=rows.master && rows.master.payload;
     state.master=mast? (mast.master||null) : null;
     state.masterMeta=mast? (mast.masterMeta||null) : null;
@@ -2261,6 +2639,8 @@ function sbPullData(opts){
     state.uploadHistory=hist? (hist.uploadHistory||[]) : [];
     state.performanceLog=hist? (hist.performanceLog||[]) : [];
     state.commentHistory=hist? (hist.commentHistory||{}) : {};
+    state.miAssignments=hist? (hist.miAssignments||{}) : {};
+    state.sendLog=hist? (hist.sendLog||[]) : [];
     state.updateRequests=hist? (hist.updateRequests||[]) : [];
     fixStoredMasterLocations();
     if(state.comments.length) reclassifyAll();
@@ -2691,7 +3071,7 @@ function applySbSettings(payload){
         (payload.prefs.reminders||{}));
       userPrefs=base;
       applyTheme();
-      if(userPrefs.selectedCharts) state.selectedCharts=userPrefs.selectedCharts;
+      state.selectedCharts=normalizeSelectedCharts(userPrefs.selectedCharts);
       if(userPrefs.searchMethod==="panels"||userPrefs.searchMethod==="ranges")
         state.masterSearch.method=userPrefs.searchMethod;
       if(userPrefs.commentFilters){
@@ -3381,20 +3761,30 @@ async function processInspection(file){
       comments.push(enrich(o));
     });
 
-    /* Compare with the previously accepted report (Option C).
-       Missing is never automatically Closed. */
-    var prev={}, prevList=state.comments;
-    prevList.forEach(function(c){ if(c.commentId) prev[c.commentId]=c; });
+    /* Compare with the last report:
+       New = was not in the last report.
+       Closed / Cleared = now Ready for QC Review, or not available
+       in the new report. Comments without a Comment ID are matched
+       by panel + section + defect + comment text + date, counting
+       duplicates one by one. */
+    var prevList=state.comments, prevFirst={}, prevLeft={};
+    prevList.forEach(function(c){
+      var k=commentKey(c);
+      if(!prevFirst[k]) prevFirst[k]=c;
+      prevLeft[k]=(prevLeft[k]||0)+1;
+    });
     var isFirst=!prevList.length;
     var cmp={at:Date.now(),file:file.name,total:comments.length,
-      newCount:0,existing:0,updated:0,missing:0,missingList:[],duplicates:duplicates,first:isFirst};
+      newCount:0,existing:0,updated:0,missing:0,readyCount:0,
+      newIds:[],readyList:[],missingList:[],
+      duplicates:duplicates,first:isFirst};
     var perf={at:cmp.at,date:riyadhDateKey(cmp.at),file:file.name,
       baseline:isFirst,before:prevList.length,after:comments.length,
       newCount:0,closed:0,ready:0,reopened:0,
       trend:trendCountsOf(comments),leadmen:{}};
-    var nowIds={};
     comments.forEach(function(c){
-      var old=c.commentId? prev[c.commentId] : null;
+      var k=commentKey(c), old=null;
+      if(prevLeft[k]>0){ prevLeft[k]--; old=prevFirst[k]; }
       if(!isFirst){
         if(!old){ perf.newCount++;
           perfLeadmanAdd(perf.leadmen,responsibleLeadman(c),"newCount"); }
@@ -3402,6 +3792,8 @@ async function processInspection(file){
           if(isReadyWorkflow(c) && !isReadyWorkflow(old)){
             perf.ready++;
             perfLeadmanAdd(perf.leadmen,responsibleLeadman(c),"ready");
+            cmp.readyCount++;
+            cmp.readyList.push(commentSnapshot(c,"Ready for QC Review"));
           }
           if(cellStr(c.workflowStatus).toLowerCase().indexOf("reopen")>-1 &&
              cellStr(old.workflowStatus).toLowerCase().indexOf("reopen")===-1)
@@ -3412,31 +3804,42 @@ async function processInspection(file){
           }
         }
       }
-      if(!c.commentId){ cmp.newCount++; return; }
-      nowIds[c.commentId]=true;
-      if(!old){ cmp.newCount++; c.change="New";
-        if(!isFirst) addHistoryEvent(c.commentId,"First seen in this report ("+file.name+")."); }
+      if(!old){
+        cmp.newCount++; c.change="New"; cmp.newIds.push(k);
+        if(!isFirst && c.commentId)
+          addHistoryEvent(c.commentId,"New comment: first seen in this report ("+file.name+").");
+      }
       else if(fingerprint(old)!==fingerprint(c)){ cmp.updated++; c.change="Updated";
-        addHistoryEvent(c.commentId,"Updated. Status: "+(old.commentStatus||"-")+" -> "+(c.commentStatus||"-")+
-          ". Workflow: "+(old.workflowStatus||"-")+" -> "+(c.workflowStatus||"-")+"."); }
+        if(c.commentId)
+          addHistoryEvent(c.commentId,"Updated. Status: "+(old.commentStatus||"-")+" -> "+(c.commentStatus||"-")+
+            ". Workflow: "+(old.workflowStatus||"-")+" -> "+(c.workflowStatus||"-")+"."); }
       else { cmp.existing++; c.change="Existing"; }
     });
     prevList.forEach(function(c){
-      if(c.commentId && !nowIds[c.commentId]){
+      var k=commentKey(c);
+      if(prevLeft[k]>0){
+        prevLeft[k]--;
         cmp.missing++;
-        cmp.missingList.push({commentId:c.commentId,panel:c.panel,code:c.code,
-          section:c.section,stage:c.stage,inspectionType:c.inspectionType,
-          inspectionDate:c.inspectionDate,commentDate:c.commentDate,inspector:c.inspector,author:c.author,subDefect:c.subDefect,
-          commentStatus:c.commentStatus,commentText:c.commentText,leadman:c.leadman,
-          team:c.team,category:c.category,workflowStatus:c.workflowStatus,
-          bay:c.bay,zone:c.zone,line:c.line});
+        cmp.missingList.push(commentSnapshot(c,"Not in new report"));
         if(!isFirst){ perf.closed++;
           perfLeadmanAdd(perf.leadmen,responsibleLeadman(c),"closed"); }
-        addHistoryEvent(c.commentId,"Closed: missing in the new report ("+file.name+").");
+        if(c.commentId)
+          addHistoryEvent(c.commentId,"Closed / Cleared: not available in the new report ("+file.name+").");
       }
     });
+    if(isFirst){ cmp.newIds=[]; cmp.readyList=[]; cmp.missingList=[];
+      cmp.readyCount=0; cmp.missing=0; }
 
     state.comments=comments;
+    /* Keep the exact uploaded sheet so the latest report can be
+       downloaded again as the same Excel (inspection-report.xlsx). */
+    state.inspectionRaw=rows.length<=5000
+      ? {sheet:sheetName,rows:rows.map(function(row){
+          return (row||[]).map(function(cell){
+            return cell instanceof Date? fmtDateTimeVal(cell) : cell;
+          });
+        })}
+      : null;
     if(!Array.isArray(state.performanceLog)) state.performanceLog=[];
     state.performanceLog.push(perf);
     state.performanceLog=state.performanceLog.slice(-400);
@@ -3446,7 +3849,8 @@ async function processInspection(file){
     var counts=categoryCounts();
     recordUpload({type:"Inspection Report",file:file.name,at:Date.now(),ok:true,
       summary:"Total "+comments.length+" | New "+cmp.newCount+" | Existing "+cmp.existing+
-        " | Updated "+cmp.updated+" | Closed "+cmp.missing+
+        " | Updated "+cmp.updated+" | Closed / Cleared "+(cmp.missing+cmp.readyCount)+
+        " (Ready for QC Review "+cmp.readyCount+", Not in report "+cmp.missing+")"+
         " | Unmatched panels "+unmatchedPanels().length});
     setProcessing(sbCanWriteData()
       ? "Processing complete. Auto-saving Inspection Report to Supabase..."
@@ -3626,6 +4030,7 @@ function filteredComments(){
     if(f.bay!=="all" && c.bay!==f.bay) return false;
     if(f.defect && f.defect!=="all" && c.code!==f.defect) return false;
     if(f.team && f.team!=="all" && c.team!==f.team) return false;
+    if(f.change==="new" && !isNewComment(c)) return false;
     if(q){
       var hay=[c.panel,c.salesOrder,c.suffix,c.section,c.stage,c.leadman,c.commentText,
         c.defectCode,c.subDefect,c.client,c.project,c.fg,inspectorOf(c),c.foreman,locationTextOf(c),
@@ -3692,7 +4097,7 @@ function whatsappText(group){
     g.comments.forEach(function(c){
       var wp=commentWhenParts(c);
       lines.push("Section: "+(cellStr(c.section)||"-"));
-      lines.push("Comment Details: "+commentDetailOf(c));
+      lines.push("Comment Details: "+displayCommentText(c));
       lines.push(wp.time? "Time: "+wp.time+"  |  Date: "+wp.date
         : "Date: "+wp.date);
     });
@@ -3822,11 +4227,10 @@ function chartDefs(){
   });
   var lt=leadmanTeamChart(), bd=bayChartData();
   return [
-    {id:"leadmen",title:"Wiring & Assembly Leadman-wise Comments",
-     wiring:lt.wiring, assembly:lt.assembly,
-     items:sortChartItems(
-       lt.wiring.map(function(i){ return {label:"Wiring: "+i.label,value:i.value,color:i.color,rep:i.rep}; })
-       .concat(lt.assembly.map(function(i){ return {label:"Assembly: "+i.label,value:i.value,color:i.color,rep:i.rep}; })))},
+    {id:"wiring-leadmen",title:"Wiring Leadman-wise Comments",
+     items:sortChartItems(lt.wiring)},
+    {id:"assembly-leadmen",title:"Assembly Leadman-wise Comments",
+     items:sortChartItems(lt.assembly)},
     {id:"categories",title:"Comments by Category",items:sortChartItems([
       {label:"Ready for Review",value:counts.ready,color:"#0e9f6e",rep:"cat|ready"},
       {label:"Packed Open",value:counts.packed,color:"#0b5fa5",rep:"cat|packed"},
@@ -3998,7 +4402,7 @@ function drawBayDonutCanvas(ctx,x,y,w){
       ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(ex,ey); ctx.lineTo(lx,ey); ctx.stroke();
       ctx.fillStyle="#16324f"; ctx.font="800 36px "+IMG_FONT;
       ctx.textAlign=right? "left":"right";
-      ctx.fillText(b.label+" · "+b.total, lx+(right?12:-12), ey+12);
+      ctx.fillText(b.label+" · "+b.total+" ("+Math.round(b.total/bd.mapped*100)+"%)", lx+(right?12:-12), ey+12);
       ctx.textAlign="left";
       ang=a2;
     });
@@ -4038,7 +4442,8 @@ function drawBayFactoryCanvas(ctx,x,y,w){
   var ry=y+196;
   order.forEach(function(b){
     ctx.fillStyle="#16324f"; ctx.font="800 33px "+IMG_FONT;
-    var label=b.label+" — Total: "+b.total;
+    var label=b.label+" — Total: "+b.total+
+      (bd.mapped? " ("+Math.round(b.total/bd.mapped*100)+"%)" : "");
     ctx.fillText(label,x+48,ry+52);
     var lw=ctx.measureText(label).width;
     ctx.strokeStyle="#16324f"; ctx.lineWidth=2.5;
@@ -4046,7 +4451,7 @@ function drawBayFactoryCanvas(ctx,x,y,w){
     [[b.assembly,BAY_ASSEMBLY_COLOR],[b.wiring,BAY_WIRING_COLOR]]
     .filter(function(s){ return s[0]>0; }).forEach(function(s,i){
       var by=ry+i*50, bw=barW*s[0]/axis.max;
-      ctx.fillStyle=s[1]; ctx.fillRect(barX,by,Math.max(6,bw),38);
+      ctx.fillStyle=s[1]; rr(ctx,barX,by,Math.max(10,bw),38,9); ctx.fill();
       ctx.fillStyle="#16324f"; ctx.font="800 34px "+IMG_FONT;
       ctx.fillText(String(s[0]),barX+bw+18,by+32);
     });
@@ -4062,47 +4467,78 @@ function drawBayFactoryCanvas(ctx,x,y,w){
 }
 function drawBayLeadmanCanvas(ctx,bay,x,y,w,h){
   bayCardFrame(ctx,x,y,w,h);
-  ctx.fillStyle="#16324f"; ctx.font="800 38px "+IMG_FONT; ctx.textAlign="center";
-  ctx.fillText(bay.label+" - Open Comments",x+w/2,y+58);
-  var lx=x+w/2-170;
-  [[BAY_WIRING_COLOR,"Wiring"],[BAY_ASSEMBLY_COLOR,"Assembly"]].forEach(function(l){
-    ctx.fillStyle=l[0]; ctx.fillRect(lx,y+82,30,30);
-    ctx.fillStyle="#16324f"; ctx.font="800 29px "+IMG_FONT; ctx.textAlign="left";
-    ctx.fillText(l[1],lx+44,y+108);
+  /* Coloured Bay header with total, like the Dashboard chart. */
+  var bd=bayChartData();
+  var headText=bay.id==="Bay-2"? "#1c1206" : "#ffffff";
+  ctx.fillStyle=bay.color; rr(ctx,x+22,y+20,w-44,74,18); ctx.fill();
+  ctx.fillStyle=headText; ctx.font="800 37px "+IMG_FONT; ctx.textAlign="left";
+  ctx.fillText(bay.label+" - Open Comments",x+48,y+68);
+  ctx.font="800 29px "+IMG_FONT; ctx.textAlign="right";
+  ctx.fillText("Total "+bay.total+
+    (bd.mapped? " · "+Math.round(bay.total/bd.mapped*100)+"%" : ""),
+    x+w-48,y+68);
+  ctx.textAlign="left";
+  var lx=x+w/2-230;
+  [[BAY_WIRING_COLOR,"Wiring "+bay.wiring],
+   [BAY_ASSEMBLY_COLOR,"Assembly "+bay.assembly]].forEach(function(l){
+    ctx.fillStyle=l[0]; rr(ctx,lx,y+112,30,30,7); ctx.fill();
+    ctx.fillStyle="#16324f"; ctx.font="800 29px "+IMG_FONT;
+    ctx.fillText(l[1],lx+44,y+138);
     lx+=44+ctx.measureText(l[1]).width+56;
   });
-  var plotX=x+92, plotY=y+150, plotW=w-150, plotH=h-330;
-  var maxVal=Math.max.apply(null,bay.leadmen.map(function(l){return l.total;}).concat([1]));
-  var axis=niceAxisMax(maxVal);
-  ctx.font="700 24px "+IMG_FONT;
-  for(var v=0;v<=axis.max;v+=axis.step){
-    var gy=plotY+plotH-plotH*v/axis.max;
-    ctx.strokeStyle=v? "#e3ecf2":"#9db8cc"; ctx.lineWidth=v?1.5:2.5;
-    ctx.beginPath(); ctx.moveTo(plotX,gy); ctx.lineTo(plotX+plotW,gy); ctx.stroke();
-    ctx.fillStyle="#5d7182"; ctx.textAlign="right";
-    ctx.fillText(String(v),plotX-14,gy+8);
+  if(!bay.leadmen.length){
+    ctx.fillStyle="#16324f"; ctx.font="800 34px "+IMG_FONT;
+    ctx.textAlign="center";
+    ctx.fillText("No open comments in "+bay.label,x+w/2,y+300);
+    ctx.fillStyle="#5d7182"; ctx.font="700 27px "+IMG_FONT;
+    ctx.fillText("Wiring and Assembly are clear here.",x+w/2,y+348);
+    ctx.textAlign="left";
+  } else {
+    var plotX=x+92, plotY=y+178, plotW=w-150, plotH=h-358;
+    var maxVal=Math.max.apply(null,bay.leadmen.map(function(l){return l.total;}).concat([1]));
+    var axis=niceAxisMax(maxVal);
+    ctx.font="700 24px "+IMG_FONT;
+    for(var v=0;v<=axis.max;v+=axis.step){
+      var gy=plotY+plotH-plotH*v/axis.max;
+      ctx.strokeStyle=v? "#e3ecf2":"#9db8cc"; ctx.lineWidth=v?1.5:2.5;
+      ctx.setLineDash(v? [6,6] : []);
+      ctx.beginPath(); ctx.moveTo(plotX,gy); ctx.lineTo(plotX+plotW,gy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle="#5d7182"; ctx.textAlign="right";
+      ctx.fillText(String(v),plotX-14,gy+8);
+    }
+    var n=Math.max(1,bay.leadmen.length), slot=plotW/n, barW=Math.min(104,slot*0.52);
+    bay.leadmen.forEach(function(l,i){
+      var bx=plotX+slot*i+(slot-barW)/2, base=plotY+plotH;
+      var wh=plotH*l.wiring/axis.max, ah=plotH*l.assembly/axis.max;
+      if(l.wiring){ ctx.fillStyle=BAY_WIRING_COLOR;
+        ctx.fillRect(bx,base-wh,barW,wh); }
+      if(l.assembly){ ctx.fillStyle=BAY_ASSEMBLY_COLOR;
+        rr(ctx,bx,base-wh-ah,barW,ah,10); ctx.fill();
+        ctx.fillRect(bx,base-wh-Math.min(12,ah),barW,Math.min(12,ah)); }
+      else if(l.wiring){ ctx.fillStyle=BAY_WIRING_COLOR;
+        rr(ctx,bx,base-wh,barW,Math.min(wh,16),8); ctx.fill(); }
+      ctx.fillStyle="#ffffff"; ctx.font="800 29px "+IMG_FONT;
+      ctx.textAlign="center";
+      if(wh>=42) ctx.fillText(String(l.wiring),bx+barW/2,base-wh/2+11);
+      if(ah>=42) ctx.fillText(String(l.assembly),bx+barW/2,base-wh-ah/2+11);
+      ctx.fillStyle="#16324f"; ctx.font="800 34px "+IMG_FONT;
+      ctx.fillText(String(l.total),bx+barW/2,base-wh-ah-14);
+      ctx.save();
+      ctx.translate(bx+barW/2,base+20); ctx.rotate(-0.62);
+      ctx.font="800 27px "+IMG_FONT; ctx.textAlign="right";
+      ctx.fillText(l.name,0,8);
+      ctx.restore();
+    });
   }
-  var n=Math.max(1,bay.leadmen.length), slot=plotW/n, barW=Math.min(104,slot*0.52);
-  bay.leadmen.forEach(function(l,i){
-    var bx=plotX+slot*i+(slot-barW)/2, base=plotY+plotH;
-    var wh=plotH*l.wiring/axis.max, ah=plotH*l.assembly/axis.max;
-    if(l.wiring){ ctx.fillStyle=BAY_WIRING_COLOR; ctx.fillRect(bx,base-wh,barW,wh); }
-    if(l.assembly){ ctx.fillStyle=BAY_ASSEMBLY_COLOR; ctx.fillRect(bx,base-wh-ah,barW,ah); }
-    ctx.fillStyle="#16324f"; ctx.font="800 33px "+IMG_FONT; ctx.textAlign="center";
-    ctx.fillText(String(l.total),bx+barW/2,base-wh-ah-14);
-    ctx.save();
-    ctx.translate(bx+barW/2,base+20); ctx.rotate(-0.62);
-    ctx.font="800 27px "+IMG_FONT; ctx.textAlign="right";
-    ctx.fillText(l.name,0,8);
-    ctx.restore();
-  });
   ctx.textAlign="left"; ctx.fillStyle="#5d7182";
   ctx.font="italic 600 24px "+IMG_FONT;
   ctx.fillText(bayLatestUploadedLine(),x+36,y+h-30);
 }
+
 function drawBayLeadmenCanvas(ctx,x,y,w){
   var bd=bayChartData();
-  var bays=bd.bays.filter(function(b){ return b.leadmen.length; });
+  var bays=bd.mapped? bd.bays : [];
   if(!bays.length){
     bayCardFrame(ctx,x,y,w,220);
     ctx.fillStyle="#16324f"; ctx.font="800 38px "+IMG_FONT;
@@ -4122,7 +4558,7 @@ function bayCanvasHeight(kind,w){
   if(kind==="bay-factory")
     return 300+Math.max(1,bayChartData().bays
       .filter(function(b){ return b.total>0; }).length)*118;
-  var n=bayChartData().bays.filter(function(b){return b.leadmen.length;}).length;
+  var n=bayChartData().mapped? 4 : 0;
   return n? Math.ceil(n/2)*640+(Math.ceil(n/2)-1)*28 : 220;
 }
 function drawChartsCanvas(){
@@ -4206,7 +4642,7 @@ function drawLeadmanCanvas(group,dept,rep,partList,partLabel){
     {t:"Section",size:29,weight:"800",min:118,max:190,
      val:function(c){ return cellStr(c.section)||"-"; }},
     {t:"Comment Details",size:30,weight:"800",min:520,max:avail,flex:true,
-     val:function(c){ return commentDetailOf(c); }},
+     val:function(c){ return displayCommentText(c); }},
     {t:"Time / Date",size:27,weight:"800",min:196,max:248,
      val:function(c){ var p=commentWhenParts(c);
        return p.time&&p.date&&p.time!==p.date? (p.time.length>p.date.length?p.time:p.date) : (p.date||p.time); }}
@@ -4251,7 +4687,7 @@ function drawLeadmanCanvas(group,dept,rep,partList,partLabel){
     return sum+(multiSection?76:0)+sec.groups.reduce(function(a,gr){
       return a+gr.headH+TABLE_HEAD_H+gr.rows.reduce(function(x,r){return x+r.h;},0);
     },0)+30;
-  },0)+104;
+  },0)+72;
   var made=scaledCanvas(W,Math.max(H,520)), canvas=made.canvas, ctx=made.ctx;
   ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,Math.max(H,520));
   drawReportHeader(ctx,W,rep? rep.title : group.name,
@@ -4360,9 +4796,11 @@ function drawLeadmanCanvas(group,dept,rep,partList,partLabel){
     });
     y+=30;
   });
+  /* Both footer sentences in ONE line: left sentence and the
+     Updated by Abdul Moaz line on the same baseline. */
   ctx.fillStyle="#33506e"; ctx.font="700 27px "+IMG_FONT;
-  ctx.fillText("Please close these comments and update. Thank you.",left,y+34);
-  drawReportFooter(ctx,W,y+72);
+  ctx.fillText("Please close these comments and update. Thank you.",left,y+40);
+  drawReportFooter(ctx,W,y+40);
   return canvas;
 }
 function downloadCanvas(canvas,name){
@@ -4470,7 +4908,7 @@ function buildLeadmanPdf(group,dept,rep){
         var wp=commentWhenParts(c);
         var when=(wp.time&&wp.date&&wp.time!==wp.date)? [wp.time,wp.date] : [wp.date||wp.time||"-"];
         var cells=[pdfWrap(cellStr(c.section)||"-",wrapChars(cols[0],true)),
-          pdfWrap(commentDetailOf(c),wrapChars(cols[1],true)),when];
+          pdfWrap(displayCommentText(c),wrapChars(cols[1],true)),when];
         var maxLines=Math.max.apply(null,cells.map(function(x){return x.length;}));
         blocks.push({kind:"row",c:c,cells:cells,h:Math.max(27,maxLines*12+10)});
       });
@@ -4563,7 +5001,7 @@ function buildLeadmanPdf(group,dept,rep){
     out+=text(margin,36,9,true,"Please close these comments and update. Thank you.");
     var foot=reportFooterText();
     out+=text(pageW-margin-textW(foot,9),36,9,true,foot,[0.13,0.25,0.40]);
-    out+=text(pageW-margin-70,20,9,false,"Page "+(pi+1)+" of "+pages.length);
+    out+=text((pageW-70)/2,20,9,false,"Page "+(pi+1)+" of "+pages.length);
     return out;
   });
   return pdfFromStreams(streams,pageW,pageH);
@@ -4688,6 +5126,11 @@ function shareLeadmanPicture(group,dept){
     toast("Share is not supported in this browser. Picture"+
       (items.length>1? "s" : "")+" downloaded - share "+
       (items.length>1? "them" : "it")+" in WhatsApp to "+group.name+".");
+  },function(result){
+    if(result!=="cancelled"){
+      markDataSent(dept? dept+" Picture" : "Leadman Picture",group.name);
+      render();
+    }
   });
 }
 function shareLeadmanPdf(group,dept){
@@ -4698,6 +5141,10 @@ function shareLeadmanPdf(group,dept){
     function(){
       downloadBlob(blob,name);
       toast("Share is not supported in this browser. PDF downloaded - share it in WhatsApp to "+group.name+".");
+    },function(result){
+      if(result!=="cancelled"){
+        markDataSent("Leadman PDF",group.name); render();
+      }
     });
 }
 
@@ -4803,6 +5250,7 @@ function waSeqShare(){
           toast("Share cancelled. "+name+" is ready again \u2014 press Share Picture and choose WhatsApp Business.");
           return;
         }
+        markDataSent("Leadman Picture",name);
         waSeq.done[name]=result==="fallback"? "downloaded" : "shared";
         waSeq.index++;
         var next=waSeq.names[waSeq.index];
@@ -4885,6 +5333,24 @@ function resolveReport(key){
     var types=reportTypesOf(list);
     subtitle=types.length===1? types[0]+" Comments"
       : "Wiring + Assembly Comments";
+  } else if(kind==="new-leadman"){
+    list=latestChanges().newList.filter(function(c){
+      return (c.leadman||"Not Found")===p[1] &&
+        (c.category==="prod" || c.category==="label"); });
+    title=p[1]; subtitle="New Comments"; leadman=p[1];
+  } else if(kind==="new-all"){
+    list=latestChanges().newList;
+    title="New Comments"; subtitle="Not in the Last Report";
+  } else if(kind==="closed-all"){
+    list=latestChanges().closedList;
+    title="Closed / Cleared";
+    subtitle="Ready for QC Review + Not in New Report";
+  } else if(kind==="mi-leadman"){
+    list=miComments().filter(function(c){
+      var a=miAssignmentOf(c);
+      return a && a.team===p[1] && a.leadman===p[2]; });
+    title=p[2]; subtitle="MI - Material Issue Comments ("+p[1]+")";
+    leadman=p[2];
   } else if(kind==="bay-all"){
     list=state.comments.filter(prodWA);
     title="Factory"; subtitle="Wiring + Assembly Comments";
@@ -4900,6 +5366,8 @@ function shareClickedPicture(rep){
     toast("Share is not supported in this browser. Picture"+
       (items.length>1? "s" : "")+" downloaded - share "+
       (items.length>1? "them" : "it")+" in WhatsApp.");
+  },function(result){
+    if(result!=="cancelled" && rep.leadman) markDataSent("Report Picture",rep.leadman);
   });
 }
 function shareClickedPdf(rep){
@@ -4909,6 +5377,8 @@ function shareClickedPdf(rep){
     function(){
       downloadBlob(blob,name);
       toast("Share is not supported in this browser. PDF downloaded - share it in WhatsApp.");
+    },function(result){
+      if(result!=="cancelled" && rep.leadman) markDataSent("Report PDF",rep.leadman);
     });
 }
 
@@ -4922,7 +5392,7 @@ function reportPreviewHtml(rep){
         ? '<b>'+esc(wp.time)+'</b><span>'+esc(wp.date)+'</span>'
         : '<b>'+esc(wp.date||wp.time||"-")+'</b>';
       return '<tr><td class="rep-section">'+esc(cellStr(c.section)||"-")+'</td>'+
-        '<td class="rep-comment">'+esc(commentDetailOf(c))+'</td>'+
+        '<td class="rep-comment">'+(isNewComment(c)? '<span class="new-chip">NEW</span> ' : "")+esc(commentDetailOf(c))+'</td>'+
         '<td class="rep-when" style="background:'+band.bg+'">'+when+'</td></tr>';
     }).join("");
     return '<div class="rep-group"><div class="rep-group-head">'+
@@ -4959,7 +5429,7 @@ function openLeadmanCompleteReport(rep){
   var number=state.master? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
   var waNumber=cellStr(number).replace(/\D/g,"");
   var waHtml=(waNumber
-    ? '<a class="btn btn-whatsapp btn-sm" href="https://wa.me/'+waNumber+
+    ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(rep.leadman)+'" href="https://wa.me/'+waNumber+
       '?text='+encodeURIComponent(whatsappText(group))+
       '" target="_blank" rel="noopener">Send to WhatsApp</a>'
     : '<button class="btn btn-whatsapp btn-sm" id="rep-wa-missing">Send to WhatsApp</button>');
@@ -4986,7 +5456,7 @@ function openBarReport(key){
     var number=state.master? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
     var waNumber=cellStr(number).replace(/\D/g,"");
     waHtml=(waNumber
-      ? '<a class="btn btn-whatsapp btn-sm" href="https://wa.me/'+waNumber+
+      ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(rep.leadman)+'" href="https://wa.me/'+waNumber+
         '?text='+encodeURIComponent(whatsappText(group))+
         '" target="_blank" rel="noopener">Send to WhatsApp</a>'
       : '<button class="btn btn-whatsapp btn-sm" id="rep-wa-missing">Send to WhatsApp</button>')+
@@ -5302,7 +5772,8 @@ function bayDonutHtml(bd){
         '" stroke-width="2.5"/>';
       slice+='<text x="'+(lx+(right?8:-8)).toFixed(1)+'" y="'+(ey+7).toFixed(1)+
         '" text-anchor="'+(right?"start":"end")+'" font-size="22" font-weight="800" fill="var(--ink)">'+
-        esc(b.label)+" · "+b.total+"</text>";
+        esc(b.label)+" · "+b.total+" ("+
+        Math.round(b.total/bd.mapped*100)+"%)</text>";
       parts.push('<g class="donut-slice"'+
         chartReportAttrs("bay|"+b.id,"Open "+b.label+" report, "+b.total+" pending comments")+
         '><title>'+esc(b.label)+" report</title>"+slice+"</g>");
@@ -5318,6 +5789,18 @@ function bayDonutHtml(bd){
   '<text x="'+cx+'" y="'+(cy-14)+'" text-anchor="middle" font-size="21" font-weight="600" fill="var(--muted)">Total Comments</text>'+
   '<text x="'+cx+'" y="'+(cy+48)+'" text-anchor="middle" font-size="56" font-weight="800" fill="var(--ink)">'+bd.factoryTotal+'</text></g>'+
   '</svg>'+
+  (bd.mapped? '<div class="bay-legend">'+bd.bays.map(function(b){
+    var pct=Math.round(b.total/bd.mapped*100);
+    var wp=b.total? Math.round(b.wiring/b.total*100) : 0;
+    return '<div class="bay-legend-row"><span class="dot" style="background:'+
+      b.color+'"></span><span>'+esc(b.label)+'</span>'+
+      '<span class="bay-splitbar" title="Wiring '+b.wiring+
+      ' · Assembly '+b.assembly+'">'+
+      (b.wiring? '<i style="width:'+wp+'%;background:'+BAY_WIRING_COLOR+'"></i>' : "")+
+      (b.assembly? '<i style="width:'+(100-wp)+'%;background:'+BAY_ASSEMBLY_COLOR+'"></i>' : "")+
+      '</span><span>'+b.total+' · '+pct+'%</span></div>';
+  }).join("")+
+  '<p class="note" style="margin:2px 0 0">Blue part = Wiring · Orange part = Assembly. Click a Bay to open its report.</p></div>' : "")+
   '<p class="bay-foot">'+esc(bayReportUpdateLine())+'</p>';
 }
 function bayFactoryHtml(bd){
@@ -5327,8 +5810,8 @@ function bayFactoryHtml(bd){
   for(var v=0;v<=axis.max;v+=axis.step) ticks.push(v);
   function bar(bay,team,value,color){
     var pct=value/axis.max*86;
-    var inner=(value? '<span class="factory-fill" style="width:'+pct+'%;background-color:'+color+'"></span>':"")+
-      '<span class="factory-count">'+value+'</span>';
+    var inner=(value? '<span class="factory-fill" style="width:'+pct+'%;background-color:'+color+';border-radius:6px"></span>':"")+
+      '<span class="factory-count">'+value+' <small style="color:var(--muted);font-size:12px">'+team+'</small></span>';
     if(isWorker()) return '<span class="factory-bar">'+inner+'</span>';
     return '<button type="button" class="factory-bar" data-report="bay-team|'+bay.id+"|"+team+
       '" title="Open '+esc(bay.label)+" "+team+' report" aria-label="Open '+
@@ -5339,12 +5822,16 @@ function bayFactoryHtml(bd){
     '<span><i style="background-color:'+BAY_ASSEMBLY_COLOR+'"></i>Assembly</span>'+
     '<span><i style="background-color:'+BAY_WIRING_COLOR+'"></i>Wiring</span></div>';
   html+=bd.bays.slice().reverse().filter(function(b){ return b.total>0; }).map(function(b){
+    var pct=bd.mapped? Math.round(b.total/bd.mapped*100) : 0;
+    var labelInner='<span style="display:inline-block;width:13px;height:13px;'+
+      'border-radius:4px;background:'+b.color+';margin-right:7px"></span>'+
+      esc(b.label)+'<span class="factory-total-pill">Total '+b.total+
+      ' · '+pct+'%</span>';
     var labelHtml=isWorker()
-      ? '<span class="factory-label">'+esc(b.label)+" — Total: "+b.total+'</span>'
-      : '<button type="button" class="factory-label" '+
+      ? '<span class="factory-label" style="text-decoration:none">'+labelInner+'</span>'
+      : '<button type="button" class="factory-label" style="text-decoration:none" '+
         'data-report="bay|'+b.id+'" title="Open '+esc(b.label)+' report" aria-label="Open '+
-        esc(b.label)+' report, '+b.total+' pending comments">'+esc(b.label)+
-        " — Total: "+b.total+'</button>';
+        esc(b.label)+' report, '+b.total+' pending comments">'+labelInner+'</button>';
     return '<div class="factory-row">'+labelHtml+'<span class="factory-bars">'+
       (b.assembly>0? bar(b,"Assembly",b.assembly,BAY_ASSEMBLY_COLOR) : "")+
       (b.wiring>0? bar(b,"Wiring",b.wiring,BAY_WIRING_COLOR) : "")+
@@ -5355,38 +5842,76 @@ function bayFactoryHtml(bd){
   return html;
 }
 function bayLeadmanHtml(bay){
-  var plotX=58, plotY=86, plotW=560, plotH=250, base=plotY+plotH, parts=[];
-  var maxVal=Math.max.apply(null,bay.leadmen.map(function(l){return l.total;}).concat([1]));
-  var axis=niceAxisMax(maxVal);
+  /* Attractive, easy Bay chart: coloured Bay header with total,
+     Wiring/Assembly counts, rounded stacked bars with the number
+     inside each part and the total on top. Click a bar for that
+     leadman's report in this Bay. */
+  var plotX=58, plotY=150, plotW=560, plotH=236, base=plotY+plotH, parts=[];
+  var headText=bay.id==="Bay-2"? "#1c1206" : "#ffffff";
+  var pctAll=0;
+  var bd=bayChartData();
+  if(bd.mapped) pctAll=Math.round(bay.total/bd.mapped*100);
   parts.push('<g class="bay-lead-col"'+
     chartReportAttrs("bay|"+bay.id,"Open "+bay.label+" report, "+bay.total+" pending comments")+
     '><title>'+esc(bay.label)+' report</title>'+
-    '<text x="330" y="34" text-anchor="middle" font-size="25" font-weight="800" fill="var(--ink)">'+
-    esc(bay.label)+" - Open Comments</text></g>");
-  parts.push('<rect x="218" y="48" width="18" height="18" fill="'+BAY_WIRING_COLOR+'"/>'+
-    '<text x="244" y="63" font-size="19" font-weight="800" fill="var(--ink)">Wiring</text>'+
-    '<rect x="348" y="48" width="18" height="18" fill="'+BAY_ASSEMBLY_COLOR+'"/>'+
-    '<text x="374" y="63" font-size="19" font-weight="800" fill="var(--ink)">Assembly</text>');
+    '<rect x="8" y="6" width="644" height="66" rx="16" fill="'+bay.color+'"/>'+
+    '<text x="30" y="48" font-size="27" font-weight="800" fill="'+headText+'">'+
+    esc(bay.label)+" - Open Comments</text>"+
+    '<rect x="496" y="20" width="138" height="38" rx="19" fill="rgba(255,255,255,.28)"/>'+
+    '<text x="565" y="46" text-anchor="middle" font-size="20" font-weight="800" fill="'+headText+'">'+
+    "Total "+bay.total+(bd.mapped? " · "+pctAll+"%" : "")+"</text></g>");
+  parts.push('<rect x="150" y="88" width="20" height="20" rx="5" fill="'+BAY_WIRING_COLOR+'"/>'+
+    '<text x="179" y="104" font-size="20" font-weight="800" fill="var(--ink)">Wiring '+bay.wiring+'</text>'+
+    '<rect x="330" y="88" width="20" height="20" rx="5" fill="'+BAY_ASSEMBLY_COLOR+'"/>'+
+    '<text x="359" y="104" font-size="20" font-weight="800" fill="var(--ink)">Assembly '+bay.assembly+'</text>');
+  if(!bay.leadmen.length){
+    parts.push('<circle cx="330" cy="238" r="34" fill="var(--softg)"/>'+
+      '<path d="M313 238l12 12 23-25" fill="none" stroke="#0e9f6e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'+
+      '<text x="330" y="318" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)">No open comments in '+esc(bay.label)+'</text>'+
+      '<text x="330" y="350" text-anchor="middle" font-size="18" font-weight="700" fill="var(--muted)">Wiring and Assembly are clear here.</text>');
+    parts.push('<text x="8" y="472" font-size="16" font-style="italic" font-weight="600" fill="var(--muted)">'+
+      esc(bayLatestUploadedLine())+"</text>");
+    return '<svg class="bay-svg" viewBox="0 0 660 488" role="img" aria-label="'+
+      esc(bay.label)+' open comments by leadman">'+parts.join("")+"</svg>";
+  }
+  var maxVal=Math.max.apply(null,bay.leadmen.map(function(l){return l.total;}).concat([1]));
+  var axis=niceAxisMax(maxVal);
   for(var v=0;v<=axis.max;v+=axis.step){
     var gy=base-plotH*v/axis.max;
     parts.push('<line x1="'+plotX+'" y1="'+gy+'" x2="'+(plotX+plotW)+'" y2="'+gy+
-      '" stroke="'+(v?"var(--line)":"var(--muted)")+'" stroke-width="'+(v?1:1.6)+'"/>');
+      '" stroke="'+(v?"var(--line)":"var(--muted)")+'" stroke-width="'+(v?1:1.8)+'"'+
+      (v?' stroke-dasharray="5 5"':"")+'/>');
     parts.push('<text x="'+(plotX-10)+'" y="'+(gy+6)+'" text-anchor="end" font-size="17" font-weight="700" fill="var(--muted)">'+v+"</text>");
   }
-  var n=Math.max(1,bay.leadmen.length), slot=plotW/n, barW=Math.min(72,slot*0.52);
+  var n=Math.max(1,bay.leadmen.length), slot=plotW/n, barW=Math.min(76,slot*0.54);
+  function seg(x,y,w,h,color){
+    if(h<=0) return "";
+    var r=Math.min(9,w/2,h);
+    return '<path d="M'+x.toFixed(1)+' '+(y+h).toFixed(1)+
+      ' L'+x.toFixed(1)+' '+(y+r).toFixed(1)+
+      ' Q'+x.toFixed(1)+' '+y.toFixed(1)+' '+(x+r).toFixed(1)+' '+y.toFixed(1)+
+      ' L'+(x+w-r).toFixed(1)+' '+y.toFixed(1)+
+      ' Q'+(x+w).toFixed(1)+' '+y.toFixed(1)+' '+(x+w).toFixed(1)+' '+(y+r).toFixed(1)+
+      ' L'+(x+w).toFixed(1)+' '+(y+h).toFixed(1)+' Z" fill="'+color+'"/>';
+  }
   bay.leadmen.forEach(function(l,i){
     var bx=plotX+slot*i+(slot-barW)/2;
     var wh=plotH*l.wiring/axis.max, ah=plotH*l.assembly/axis.max;
     var col='<rect x="'+(plotX+slot*i).toFixed(1)+'" y="'+plotY+'" width="'+slot.toFixed(1)+
       '" height="'+(plotH+92)+'" fill="transparent"/>';
+    /* Wiring at the bottom, Assembly stacked on top. */
     if(l.wiring) col+='<rect x="'+bx.toFixed(1)+'" y="'+(base-wh).toFixed(1)+
       '" width="'+barW.toFixed(1)+'" height="'+wh.toFixed(1)+'" fill="'+BAY_WIRING_COLOR+'"/>';
-    if(l.assembly) col+='<rect x="'+bx.toFixed(1)+'" y="'+(base-wh-ah).toFixed(1)+
-      '" width="'+barW.toFixed(1)+'" height="'+ah.toFixed(1)+'" fill="'+BAY_ASSEMBLY_COLOR+'"/>';
-    col+='<text x="'+(bx+barW/2).toFixed(1)+'" y="'+(base-wh-ah-10).toFixed(1)+
-      '" text-anchor="middle" font-size="23" font-weight="800" fill="var(--ink)">'+l.total+"</text>";
-    col+='<text transform="translate('+(bx+barW/2).toFixed(1)+' '+(base+16)+
-      ') rotate(-36)" text-anchor="end" font-size="19" font-weight="800" fill="var(--ink)">'+
+    if(l.assembly) col+=seg(bx,base-wh-ah,barW,ah,BAY_ASSEMBLY_COLOR);
+    else if(l.wiring) col+=seg(bx,base-wh,barW,Math.min(wh,10),BAY_WIRING_COLOR);
+    if(wh>=30) col+='<text x="'+(bx+barW/2).toFixed(1)+'" y="'+(base-wh/2+8).toFixed(1)+
+      '" text-anchor="middle" font-size="21" font-weight="800" fill="#ffffff">'+l.wiring+"</text>";
+    if(ah>=30) col+='<text x="'+(bx+barW/2).toFixed(1)+'" y="'+(base-wh-ah/2+8).toFixed(1)+
+      '" text-anchor="middle" font-size="21" font-weight="800" fill="#ffffff">'+l.assembly+"</text>";
+    col+='<text x="'+(bx+barW/2).toFixed(1)+'" y="'+(base-wh-ah-12).toFixed(1)+
+      '" text-anchor="middle" font-size="25" font-weight="800" fill="var(--ink)">'+l.total+"</text>";
+    col+='<text transform="translate('+(bx+barW/2).toFixed(1)+' '+(base+18)+
+      ') rotate(-34)" text-anchor="end" font-size="19" font-weight="800" fill="var(--ink)">'+
       esc(l.name)+"</text>";
     parts.push('<g class="bay-lead-col" data-report="bay-leadman|'+bay.id+"|"+esc(l.name)+
       '" role="button" tabindex="0" aria-label="Open '+esc(l.name)+" "+esc(bay.label)+
@@ -5398,30 +5923,36 @@ function bayLeadmanHtml(bay){
   return '<svg class="bay-svg" viewBox="0 0 660 488" role="img" aria-label="'+
     esc(bay.label)+' open comments by leadman">'+parts.join("")+"</svg>";
 }
+
 function dashboardChartsHtml(){
   var defs=chartDefs();
-  var lead=defs[0];
   var html='<div class="chart-grid">';
-  if(lead.wiring.length || lead.assembly.length)
-    html+='<div class="card chart-card chart-wide"><h3>'+esc(lead.title)+'</h3>'+
-    '<div class="lead-chart-cols">'+
-    (lead.wiring.length? '<div><h4>Wiring Leadmen</h4>'+barRowsHtml(lead.wiring)+'</div>' : "")+
-    (lead.assembly.length? '<div><h4>Assembly Leadmen</h4>'+barRowsHtml(lead.assembly)+'</div>' : "")+
-    '</div></div>';
-  defs.slice(1).forEach(function(d){
+  defs.forEach(function(d){
+    if(dashHidden(d.id)) return;
     if(d.kind==="bay-donut"){
       if(d.bayData.mapped>0)
-        html+='<div class="card chart-card"><h3>'+esc(d.title)+'</h3>'+bayDonutHtml(d.bayData)+'</div>';
+        html+='<div class="card chart-card"><div class="chart-head"><h3>'+
+          esc(d.title)+'</h3>'+hideBtnHtml(d.id,d.title)+'</div>'+
+          bayDonutHtml(d.bayData)+'</div>';
     } else if(d.kind==="bay-factory"){
       if(d.bayData.bays.some(function(b){ return b.total>0; }))
-        html+='<div class="card chart-card"><h3>'+esc(d.title)+'</h3>'+bayFactoryHtml(d.bayData)+'</div>';
+        html+='<div class="card chart-card"><div class="chart-head"><h3>'+
+          esc(d.title)+'</h3>'+hideBtnHtml(d.id,d.title)+'</div>'+
+          bayFactoryHtml(d.bayData)+'</div>';
     } else if(d.kind==="bay-leadmen"){
-      var bays=d.bayData.bays.filter(function(b){ return b.leadmen.length; });
-      bays.forEach(function(b){
-        html+='<div class="card chart-card">'+bayLeadmanHtml(b)+'</div>';
-      });
+      /* All four Bays show, even a Bay with no open comments, so
+         Bay 1, 2, 3 and 5 are easy to compare at one look. */
+      if(d.bayData.mapped>0)
+        d.bayData.bays.forEach(function(bay){
+          if(dashHidden("bay-card-"+bay.id)) return;
+          html+='<div class="card chart-card"><div class="hide-row">'+
+            hideBtnHtml("bay-card-"+bay.id,bay.label+" - Open Comments")+
+            '</div>'+bayLeadmanHtml(bay)+'</div>';
+        });
     } else if(d.items.length) {
-      html+='<div class="card chart-card"><h3>'+esc(d.title)+'</h3>'+barRowsHtml(d.items,isWorker())+'</div>';
+      html+='<div class="card chart-card"><div class="chart-head"><h3>'+
+        esc(d.title)+'</h3>'+hideBtnHtml(d.id,d.title)+'</div>'+
+        barRowsHtml(d.items,isWorker())+'</div>';
     }
   });
   return html+'</div>';
@@ -5505,7 +6036,7 @@ function trendGraphHtml(){
   }).join("");
   var head='<div class="trend-head"><h3>Comments Up / Down</h3>'+
     '<div class="trend-range" role="group" aria-label="Graph time">'+
-    rangeBtns+'</div></div>';
+    rangeBtns+'</div>'+hideBtnHtml("trend","Comments Up / Down Graph")+'</div>';
   if(!series.length)
     return '<section class="card trend-card" aria-label="Comments up down graph">'+
       head+'<p class="note" style="margin:12px 0 0">Upload the Inspection '+
@@ -5577,6 +6108,170 @@ function trendGraphHtml(){
     'comments by '+range+'">'+parts.join("")+'</svg>'+note+'</section>';
 }
 
+
+/* Latest report changes: New comments (not in the last report) and
+   Closed / Cleared comments (Ready for QC Review, or not available
+   in the new report), so leadmen can be notified clearly. */
+function changesCardHtml(){
+  var ch=latestChanges();
+  if(!ch.cmp || dashHidden("changes")) return "";
+  var when=fmtDataDateTime(ch.cmp.at);
+  var body;
+  if(ch.first){
+    body='<p class="note" style="margin:10px 0 0">This is the first report, '+
+      'so there is no last report to compare. From the next report update, '+
+      'new comments and closed / cleared comments will show here.</p>';
+  } else {
+    var newLeadmen={};
+    ch.newList.forEach(function(c){
+      if(c.category==="prod"||c.category==="label")
+        newLeadmen[c.leadman||"Not Found"]=
+          (newLeadmen[c.leadman||"Not Found"]||0)+1;
+    });
+    var newLeadText=Object.keys(newLeadmen).sort(function(a,b){
+      return newLeadmen[b]-newLeadmen[a];
+    }).map(function(n){ return n+" "+newLeadmen[n]; }).join(" · ");
+    var statTag=isWorker()? "div" : "button";
+    body='<div class="changes-grid">'+
+      '<'+statTag+(isWorker()? "" : ' type="button" id="changes-new"')+
+      ' class="change-stat new">'+
+      '<b>'+ch.newCount+'</b><span>New Comments</span>'+
+      '<small>Not in the last report'+
+      (newLeadText? '<br>'+esc(newLeadText) : "")+'</small></'+statTag+'>'+
+      '<'+statTag+(isWorker()? "" : ' type="button" id="changes-closed"')+
+      ' class="change-stat cleared">'+
+      '<b>'+ch.closedCount+'</b><span>Closed / Cleared</span>'+
+      '<small>Ready for QC Review: '+ch.readyCount+
+      '<br>Not in new report: '+ch.missingCount+'</small></'+statTag+'>'+
+      '<div class="change-stat"><b>'+(ch.cmp.updated||0)+'</b>'+
+      '<span>Updated Comments</span><small>Status or workflow changed '+
+      'from the last report</small></div></div>'+
+      (isWorker()? "" : '<div class="changes-btns">'+
+      '<button class="btn btn-primary btn-sm" type="button" id="changes-see-new">See New Comments</button>'+
+      '<button class="btn btn-green btn-sm" type="button" id="changes-see-closed">See Closed / Cleared</button>'+
+      (ch.newCount && isFull()
+        ? '<button class="btn btn-whatsapp btn-sm" type="button" id="changes-notify">Notify Leadmen (New Comments)</button>'
+        : "")+
+      '</div>');
+  }
+  return '<section class="card changes-card" aria-label="Latest report changes">'+
+    '<div class="changes-head"><h3>Latest Report Changes</h3>'+
+    '<span class="note">'+esc(when)+'</span>'+
+    hideBtnHtml("changes","Latest Report Changes")+'</div>'+body+'</section>';
+}
+function openClosedCleared(){
+  var ch=latestChanges();
+  if(!ch.closedList.length){
+    showMessage("Closed / Cleared Comments",
+      "No comments were closed or cleared in the latest report.");
+    return;
+  }
+  var rep={key:"closed-all",title:"Closed / Cleared",
+    subtitle:"Ready for QC Review + Not in New Report",leadman:null,
+    comments:sortReportComments(ch.closedList),
+    fileBase:"Closed-Cleared-Comments"};
+  var rows=ch.closedList.slice().sort(function(a,b){
+    return String(a.panel).localeCompare(String(b.panel),undefined,{numeric:true});
+  }).map(function(c){
+    return '<tr><td data-l="Panel Number"><b>'+esc(c.panel||"-")+'</b></td>'+
+      '<td data-l="Comment">'+esc(commentDetailOf(c))+'</td>'+
+      '<td data-l="Leadman / Team">'+esc(c.leadman||c.team||"-")+'</td>'+
+      '<td data-l="Result"><span class="chip chip-ready">'+
+      esc(c.reason||"Closed / Cleared")+'</span></td></tr>';
+  }).join("");
+  showModal("Closed / Cleared Comments ("+ch.closedCount+")",
+    '<p class="note" style="margin:4px 0 12px">Ready for QC Review: <b>'+
+    ch.readyCount+'</b> · Not available in new report: <b>'+
+    ch.missingCount+'</b> · Latest report: '+
+    esc(fmtDataDateTime(ch.cmp.at))+'</p>'+
+    '<div class="share-row"><span class="share-title">Share Report</span>'+
+    '<button class="btn btn-whatsapp btn-sm" id="closed-share-img">Share Picture</button>'+
+    '<button class="btn btn-green btn-sm" id="closed-dl-img">Download Picture</button></div>'+
+    '<table><thead><tr><th>Panel Number</th><th>Comment</th>'+
+    '<th>Leadman / Team</th><th>Result</th></tr></thead><tbody>'+
+    rows+'</tbody></table>',true);
+  $("#closed-share-img").addEventListener("click",function(){
+    shareClickedPicture(rep); });
+  $("#closed-dl-img").addEventListener("click",function(){
+    downloadPictureItems(reportPictureItems(null,null,rep,rep.fileBase+".png")); });
+}
+/* Sending timers card: 5 duty-time windows. A window turns Sent by
+   itself when data is sent from the system in that time. */
+function timerCardHtml(){
+  if(!isFull() || dashHidden("timers")) return "";
+  var ts=timerStatus();
+  var head='<div class="timer-head"><h3>Sending Timers</h3>'+
+    '<span class="note">'+ts.sentCount+' of 5 sent today</span>'+
+    hideBtnHtml("timers","Sending Timers")+'</div>';
+  if(ts.friday)
+    return '<section class="card timer-card" aria-label="Sending timers">'+
+      head+'<p class="note" style="margin:10px 0 0">Friday is the weekly '+
+      'off day, so there are no sending timers today.</p></section>';
+  var slots=ts.slots.map(function(slot){
+    var statusText, sub="";
+    if(slot.status==="sent"){
+      statusText="\u2713 Sent";
+      var e=slot.entry;
+      sub=fmtDataDateTime(e.at).split(", ").slice(1).join(", ")+
+        (e.count>1? " · "+e.count+" sends" : "");
+    } else if(slot.status==="now"){
+      statusText="Send now";
+      sub=(slot.end-ts.now.minutes)+" min left in this time";
+    } else if(slot.status==="missed"){
+      statusText="Missed";
+      sub="Not sent in this time";
+    } else {
+      statusText="Upcoming";
+      var diff=slot.start-ts.now.minutes;
+      sub=diff>=60? "in "+Math.floor(diff/60)+"h "+(diff%60)+"m"
+        : "in "+diff+" min";
+    }
+    return '<div class="timer-slot '+slot.status+'">'+
+      '<div class="t-time">'+esc(slot.label)+'</div>'+
+      '<div class="t-status">'+statusText+'</div>'+
+      '<div class="t-sub">'+esc(sub)+'</div></div>';
+  }).join("");
+  var note=ts.active
+    ? '<div class="changes-btns"><button class="btn btn-whatsapp btn-sm" '+
+      'type="button" data-tab="leadmen">Send Data to Leadmen Now</button>'+
+      '<span class="note">When you send from the system, this timer will '+
+      'mark Sent by itself.</span></div>'
+    : ts.next
+      ? '<p class="note" style="margin:10px 0 0">Next sending time: <b>'+
+        esc(ts.next.label)+'</b>. You will be notified at that time. '+
+        'Sending up to 30 minutes early also counts.</p>'
+      : '<p class="note" style="margin:10px 0 0">All 5 sending times are '+
+        'finished for today.</p>';
+  return '<section class="card timer-card" aria-label="Sending timers">'+
+    head+'<div class="timer-grid">'+slots+'</div>'+note+'</section>';
+}
+/* Show / Hide any Dashboard option or chart. The choice is saved
+   as your default and comes back on every device. */
+function openCustomizeDashboard(){
+  var hidden=userPrefs.dashboardHidden||{};
+  var rows=dashboardSections().map(function(sec){
+    var isHidden=!!hidden[sec.id];
+    return '<div class="customize-row'+(isHidden? " is-hidden" : "")+'">'+
+      '<span>'+esc(sec.label)+'</span><span class="spacer">'+
+      '<button type="button" class="btn '+(isHidden? "btn-green" : "btn-soft")+
+      ' btn-sm" data-dash-toggle="'+sec.id+'">'+
+      (isHidden? "Show" : "Hide")+'</button></span></div>';
+  }).join("");
+  showModal("Show / Hide Dashboard Options",
+    '<p class="note" style="margin:4px 0 0">Hide any option or chart '+
+    'from your Dashboard, or show it again. Your choice is saved '+
+    'automatically.</p><div class="customize-list">'+rows+'</div>');
+  document.querySelectorAll("[data-dash-toggle]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-dash-toggle");
+      if(!userPrefs.dashboardHidden) userPrefs.dashboardHidden={};
+      if(userPrefs.dashboardHidden[id]) delete userPrefs.dashboardHidden[id];
+      else userPrefs.dashboardHidden[id]=true;
+      savePrefs(); render(); openCustomizeDashboard();
+    });
+  });
+}
+
 function dashboardHtml(){
   var k=kpiCounts(), counts=k.counts;
   var total=state.comments.length;
@@ -5584,7 +6279,8 @@ function dashboardHtml(){
      the top header. Suggested options (Performance, Missing Data,
      reminders bell) sit in the dashboard tools row. Supabase
      loading is silent. */
-  var html=dashboardToolsHtml()+dataModeBannerHtml(true);
+  var html=dashboardToolsHtml()+dataModeBannerHtml(true)+
+    (total? "" : timerCardHtml());
   if(!total && sbSessionActive() && sbDataState.mode==="error"){
     html+='<div class="card empty"><h3>Your data is not loaded yet</h3>'+
       '<p>The online data could not load. It is safe in Supabase. '+
@@ -5601,8 +6297,11 @@ function dashboardHtml(){
       '<div class="step"><b>3</b><h4>Check and send</h4><p>Open a leadman and copy his WhatsApp text.</p></div>'+
       '</div></div>';
   } else {
+    var chg=latestChanges();
     var kpis=[
       {id:"total",name:"Total Comments",n:total,icon:"clip",color:"#ffffff",bg:"rgba(255,255,255,.18)",total:true},
+      {id:"new",name:"New Comments",n:chg.newCount,icon:"plus",color:"#b91c1c",bg:"#fee2e2"},
+      {id:"closed",name:"Closed / Cleared",n:chg.closedCount,icon:"checkCircle",color:"#0b7a55",bg:"#d9f5e3"},
       {id:"ready",name:"Ready for Review",n:counts.ready,icon:"check",color:"#0e9f6e",bg:"#e6f5ee"},
       {id:"assembly",name:"Assembly",n:k.assembly,icon:"tool",color:"#0b7a55",bg:"#e6f5ee"},
       {id:"wiring",name:"Wiring",n:k.wiring,icon:"tool",color:"#083b6e",bg:"#e8f1f8"},
@@ -5612,6 +6311,7 @@ function dashboardHtml(){
       {id:"design",name:"Designing",n:counts.design,icon:"pen",color:"#6c4ab0",bg:"#efeafd"},
       {id:"jordan",name:"Jordan",n:counts.jordan,icon:"pin",color:"#0f766e",bg:"#e0f2f1"},
       {id:"invalid",name:"Invalid / Remaining",n:counts.invalid,icon:"help",color:"#5d7182",bg:"#eef3f7"}];
+    if(!dashHidden("kpis"))
     html+='<div class="grid cats">'+kpis.map(function(kpi){
       var inner='<div class="cat-head"><span class="cat-dot" style="background:'+kpi.bg+';color:'+kpi.color+'">'+
         icon(kpi.icon,20)+'</span><span class="cat-name">'+kpi.name+'</span></div>'+
@@ -5621,8 +6321,14 @@ function dashboardHtml(){
         ? '<div class="card cat-card worker-row'+(kpi.total?" kpi-total":"")+'">'+inner+'</div>'
         : '<button class="card cat-card'+(kpi.total?" kpi-total":"")+'" data-kpi="'+kpi.id+'">'+inner+'</button>';
     }).join("")+'</div>';
-    html+=trendGraphHtml();
+    html+=changesCardHtml();
+    html+=timerCardHtml();
+    if(!dashHidden("trend")) html+=trendGraphHtml();
     html+=dashboardChartsHtml();
+    if(isFull() && dashboardSections().every(function(sec){
+         return dashHidden(sec.id); }))
+      html+='<div class="card empty"><h3>All Dashboard options are hidden</h3>'+
+        '<p>Press <b>Show / Hide</b> above to show options and charts again.</p></div>';
   }
   return html;
 }
@@ -5715,6 +6421,21 @@ function dueReminders(){
       text:"Missing data: "+missingDataInfo().counts.panels+
         " panel(s) with comments have missing Leadman, Foreman or Segment.",
       action:"See Missing Data",tab:"unmatched"});
+  var ts=timerStatus();
+  if(ts.active)
+    out.unshift({id:"timer-"+ts.active.id,icon:"clock",
+      text:"Sending time "+ts.active.label+": please send the data to "+
+        "the leadmen now. When you send from the system, the timer "+
+        "will mark Sent by itself.",
+      action:"Send to Leadmen",tab:"leadmen"});
+  var chg=latestChanges();
+  if(chg.newCount>0 && chg.cmp && !sentAfterReport() &&
+     riyadhDateKey(chg.cmp.at)===today)
+    out.unshift({id:"newcomments",icon:"plus",
+      text:"New comments: "+chg.newCount+" new comment(s) came in the "+
+        "latest report and were not in the last report. Please notify "+
+        "the leadmen. Closed / Cleared: "+chg.closedCount+".",
+      action:"Notify Leadmen",tab:"leadmen"});
   var hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",
     hour:"numeric",hour12:false}).format(new Date()));
   if(r.performance && hour>=18)
@@ -5753,7 +6474,6 @@ function openReminders(){
 }
 /* Dashboard tools: Refresh, Request Update, reminders bell. */
 function dashboardToolsHtml(){
-  var due=isFull()? dueReminders().length : 0;
   var pending=pendingUpdateRequest();
   var lastLine=state.inspectionMeta
     ? "Report updated: "+fmtDataDateTime(state.inspectionMeta.at)
@@ -5764,6 +6484,14 @@ function dashboardToolsHtml(){
     '<button class="btn btn-soft btn-sm" type="button" id="dash-request-update"'+
       (pending? ' disabled' : '')+'>'+icon("upload",16)+' '+
       (pending? "Update Requested" : "Request Update")+'</button>'+
+    (isFull() && state.comments.length
+      ? '<button class="btn btn-green btn-sm" type="button" id="dash-download-report">'+
+        icon("download",16)+' Download Latest Report</button>'
+      : '')+
+    (isFull()
+      ? '<button class="btn btn-soft btn-sm" type="button" id="dash-customize">'+
+        icon("settings",16)+' Show / Hide</button>'
+      : '')+
     '<span class="dt-note">'+esc(lastLine)+
       ' \u00b7 New reports load automatically.</span>'+
     '<span class="spacer">'+
@@ -5772,15 +6500,20 @@ function dashboardToolsHtml(){
         esc(pending.display_name||pending.username)+' \u00b7 '+
         esc(fmtDataDateTime(Date.parse(pending.requested_at)))+'</span>'
       : '')+
-    (isFull()
-      ? '<button class="bell-btn" type="button" id="dash-reminders" '+
-        'aria-label="Reminders'+(due? ", "+due+" due" : "")+'" title="Reminders">'+
-        icon("bell",24)+
-        (due? '<span class="bell-count" aria-hidden="true">'+due+'</span>' : '')+
-        '</button>'
-      : '')+
     '</span></div>';
 }
+/* Notification bell in the top bar, with the Search and Upload
+   buttons, on every option. */
+function topBellHtml(){
+  if(!isFull()) return "";
+  var due=dueReminders().length;
+  return '<button class="top-icon-btn top-bell" type="button" id="top-reminders" '+
+    'aria-label="Notifications'+(due? ", "+due+" due" : "")+'" '+
+    'title="Notifications">'+icon("bell",22)+
+    (due? '<span class="bell-count" aria-hidden="true">'+due+'</span>' : '')+
+    '</button>';
+}
+
 function themeToggleHtml(){
   var dark=effectiveTheme()==="dark";
   return '<button type="button" class="theme-toggle" data-theme-toggle '+
@@ -5880,7 +6613,14 @@ function uploadsHtml(){
       : supabaseConnected()
       ? 'You are in local fallback: uploaded data stays on this device and auto-saves when you login with your Supabase Admin account.</p>'
       : 'Local mode: uploaded data stays in this browser until Supabase is connected in Settings.</p>')+
-    '<div class="grid upload-grid">'+uploadCard("master")+uploadCard("inspection")+'</div>';
+    '<div class="grid upload-grid">'+uploadCard("master")+uploadCard("inspection")+'</div>'+
+    (state.comments.length
+      ? '<div class="zip-row" style="margin-top:12px">'+
+        '<button class="btn btn-green" type="button" id="uploads-download-report">'+
+        icon("download",16)+' Download Latest Report (inspection-report.xlsx)</button>'+
+        '<span class="note">The latest uploaded Inspection Report, '+
+        'downloaded again as the same Excel file.</span></div>'
+      : "");
   if(!window.XLSX)
     html+='<div class="alert alert-warn" style="margin-top:14px">The Excel reader could not load. Please check your internet connection and reload this page before uploading.</div>';
   return html;
@@ -5904,13 +6644,85 @@ function commentCard(c){
     '<div><span>Section</span>'+esc(cellStr(c.section)||"-")+'</div>'+
     '<div><span>Inspector Name</span>'+esc(inspectorOf(c))+'</div>'+
     '</div>'+
-    '<p class="comment-text" style="margin-top:10px"><b>Comment Detail:</b> <b>'+esc(commentDetailOf(c))+'</b></p>'+
+    '<p class="comment-text" style="margin-top:10px">'+
+    (isNewComment(c)? '<span class="new-chip">NEW</span> ' : "")+
+    (c.code==="MI" && miAssignmentOf(c)
+      ? '<span class="mi-chip">MI → '+esc(miAssignmentOf(c).leadman)+
+        ' ('+esc(miAssignmentOf(c).team)+')</span> ' : "")+
+    '<b>Comment Detail:</b> <b>'+esc(commentDetailOf(c))+'</b></p>'+
     '<div class="when-row"><span>Time / Date</span>'+
     '<span class="when-chip" style="background:'+ageBandOf(c).bg+'">'+whenHtml(c)+
     '</span></div>'+
     '<div class="comment-actions"><button class="btn btn-soft btn-sm" data-detail-index="'+idx+'">Full details &amp; history</button></div>'+
     '</article>';
 }
+
+/* MI Selection: Admin decides who is responsible to close each
+   Material Issue comment - the panel's Wiring leadman or Assembly
+   leadman. Pressing a name saves the selection automatically. */
+function miSelectionHtml(){
+  var all=miComments();
+  var unassigned=miUnassignedCount();
+  var filter=["all","unselected","selected"].indexOf(state.miFilter)>-1
+    ? state.miFilter : "all";
+  var list=all.filter(function(c){
+    var a=miAssignmentOf(c);
+    return filter==="all" || (filter==="selected"? !!a : !a);
+  });
+  var head='<div class="card mi-panel" id="mi-panel">'+
+    '<h3>MI Selection - Material Issue</h3>'+
+    '<p class="note" style="margin:0">Select who is responsible to close '+
+    'each MI comment: the panel\'s <b>Wiring Leadman</b> or '+
+    '<b>Assembly Leadman</b>. The selection <b>saves automatically</b> '+
+    'when you press a name. Press the selected name again to remove it. '+
+    'Then send from <b>Leadmen &gt; Send MI Comments one by one</b>.</p>'+
+    '<p class="note" style="margin:8px 0 0"><b>'+all.length+
+    '</b> MI comments · <b>'+(all.length-unassigned)+
+    '</b> selected · <b>'+unassigned+'</b> not selected yet</p>'+
+    '<div class="mi-filters" role="group" aria-label="MI selection filter">'+
+    [["all","All ("+all.length+")"],
+     ["unselected","Not Selected ("+unassigned+")"],
+     ["selected","Selected ("+(all.length-unassigned)+")"]].map(function(f){
+      return '<button type="button" data-mi-filter="'+f[0]+
+        '" aria-pressed="'+(filter===f[0])+'">'+f[1]+'</button>';
+    }).join("")+'</div>';
+  if(!all.length)
+    return head+'<p class="note">No MI comments in the latest report.</p></div>';
+  if(!list.length)
+    return head+'<p class="note">No MI comments in this list.</p></div>';
+  var rows=list.map(function(c){
+    var idx=state.comments.indexOf(c);
+    var info=masterPanel(c.panel);
+    var wiring=info? cellStr(info.wiring) : "";
+    var assembly=info? cellStr(info.assembly) : "";
+    var a=miAssignmentOf(c);
+    function pick(team,name){
+      var selected=a && a.team===team;
+      return '<button type="button" class="mi-pick" data-mi-select="'+
+        idx+'|'+team+'" aria-pressed="'+!!selected+'"'+
+        (name? "" : " disabled")+'>'+
+        (selected? "\u2713 " : "")+team+': '+
+        esc(name||"Not in Master File")+'</button>';
+    }
+    return '<div class="mi-row'+(a? " is-selected" : "")+'">'+
+      '<div class="mi-meta"><span class="panel-no">'+
+      esc(c.panel||"Panel not given")+'</span> · '+esc(inspectionTypeOf(c))+
+      (locationBadgeText(c)? ' · '+esc(locationBadgeText(c)) : "")+
+      ' · Section '+esc(cellStr(c.section)||"-")+
+      ' · Inspector: '+esc(inspectorOf(c))+
+      (isNewComment(c)? ' · <span class="new-chip">NEW</span>' : "")+
+      '</div>'+
+      '<p class="mi-text">'+esc(commentDetailOf(c))+'</p>'+
+      '<div class="mi-choose"><span class="mi-q">Responsible:</span>'+
+      pick("Wiring",wiring)+pick("Assembly",assembly)+
+      (a? '<span class="mi-saved">\u2713 Saved: '+esc(a.leadman)+
+        ' ('+esc(a.team)+')</span>'
+        : '<span class="note">Not selected yet</span>')+
+      '</div></div>';
+  }).join("");
+  return head+'<div class="mi-list">'+rows+'</div></div>';
+}
+
 function commentsHtml(){
   var f=state.filters;
   var list=filteredComments();
@@ -5921,8 +6733,18 @@ function commentsHtml(){
       return '<option value="'+esc(v)+'"'+(v===current?" selected":"")+'>'+esc(v)+'</option>';
     }).join("");
   }
+  var miTotal=miComments().length, miLeft=miUnassignedCount();
   var html='<h2 class="section-title" style="margin-top:4px">Comments</h2>'+
     '<p class="section-sub">Search by panel number, Sales Order, leadman or words in the comment.</p>'+
+    '<div class="result-line"><button class="btn '+
+    (state.miOpen? "btn-soft" : "btn-primary")+
+    ' btn-sm" type="button" id="mi-selection-btn">'+icon("alert",15)+
+    ' MI Selection ('+miTotal+' MI comments'+
+    (miLeft? ', '+miLeft+' not selected' : ', all selected')+')</button>'+
+    (f.change==="new"
+      ? '<span class="new-chip">Showing NEW comments only</span>' : "")+
+    '</div>'+
+    (state.miOpen? miSelectionHtml() : "");
     '<div class="filters">'+
     '<input class="search" id="f-q" type="search" placeholder="Search panel, Sales Order, leadman, comment..." value="'+esc(f.q)+'" aria-label="Search comments">'+
     '<select id="f-category" aria-label="Category"><option value="all">All categories</option>'+
@@ -7066,6 +7888,161 @@ function performanceHtml(){
   return html;
 }
 
+
+/* Send MI Comments one by one: each selected leadman gets his own
+   MI report picture, like the Wiring/Assembly one-by-one sending. */
+var miSeq={names:[],index:0,done:{},busy:false};
+function miSeqHtml(){
+  var groups=miAssignedGroups();
+  var totalMi=miComments().length, unassigned=miUnassignedCount();
+  var warn=unassigned
+    ? '<p class="note wa-seq-note">'+unassigned+' MI comment(s) are not '+
+      'selected yet. <button type="button" class="btn btn-soft btn-sm" '+
+      'id="mi-go-select">Open MI Selection</button></p>'
+    : "";
+  if(!groups.length)
+    return '<div class="card wa-seq" id="mi-seq-card"><div class="wa-seq-head">'+
+      '<span class="wa-seq-ic" style="background:linear-gradient(135deg,#c0392b,#b45309)">'+
+      icon("alert",22)+'</span><div>'+
+      '<h3>Send MI Comments one by one</h3>'+
+      '<p>'+(totalMi
+        ? 'No MI leadman is selected yet. Select the responsible leadman '+
+          'for each MI comment in <b>Comments &gt; MI Selection</b>, then '+
+          'send them here one by one.'
+        : 'No MI comments in the latest report.')+
+      '</p></div></div>'+warn+'</div>';
+  var active=miSeq.names.length>0 && miSeq.index<miSeq.names.length;
+  var finished=miSeq.names.length>0 && miSeq.index>=miSeq.names.length;
+  var keys=(active||finished)? miSeq.names
+    : groups.map(function(g){ return g.team+"|"+g.name; });
+  var total=keys.length;
+  var shared=keys.filter(function(k){
+    return miSeq.done[k]==="shared" || miSeq.done[k]==="downloaded"; }).length;
+  var skipped=keys.filter(function(k){ return miSeq.done[k]==="skipped"; }).length;
+  var currentKey=active? keys[miSeq.index] : keys[0];
+  var current=groups.filter(function(g){
+    return g.team+"|"+g.name===currentKey; })[0] || groups[0];
+  var btnLabel=finished
+    ? "Start again: Share MI Picture 1 of "+groups.length+" \u2014 "+groups[0].name
+    : (active? "Share MI Picture "+(miSeq.index+1)+" of "+total
+              : "Start: Share MI Picture 1 of "+total)+
+      " \u2014 "+current.name+" ("+current.team+", "+current.total+
+      " MI comments"+(current.total>15? ", 2 pictures" : "")+")";
+  var status=finished
+    ? "All "+total+" MI leadman pictures are done."
+    : active
+      ? shared+" shared"+(skipped? ", "+skipped+" skipped" : "")+
+        " \u00b7 Next: "+current.name
+      : total+" leadmen with selected MI comments \u00b7 pictures one by one";
+  var pct=total? Math.round((shared+skipped)/total*100) : 0;
+  var chips=keys.map(function(k,i){
+    var g=groups.filter(function(x){ return x.team+"|"+x.name===k; })[0];
+    var label=g? g.name+" ("+g.team+" "+g.total+")" : k;
+    var cls=miSeq.done[k]==="skipped"? "skipped"
+      : miSeq.done[k]? "done"
+      : (active && i===miSeq.index)? "current" : "";
+    var mark=miSeq.done[k]==="skipped"? " (skipped)"
+      : miSeq.done[k]? " \u2713" : "";
+    return '<span class="wa-chip '+cls+'">'+esc(label+mark)+'</span>';
+  }).join("");
+  return '<div class="card wa-seq" id="mi-seq-card"><div class="wa-seq-head">'+
+    '<span class="wa-seq-ic" style="background:linear-gradient(135deg,#c0392b,#b45309)">'+
+    icon("alert",22)+'</span><div>'+
+    '<h3>Send MI Comments one by one</h3>'+
+    '<p>MI comments you selected in <b>Comments &gt; MI Selection</b>. '+
+    'Press the button and choose <b>WhatsApp Business</b>. Only the '+
+    'picture is sent, no text message with it. Send to the leadman '+
+    'shown, come back, and the next leadman is ready.</p>'+
+    '</div></div>'+
+    '<div class="wa-seq-progress" aria-hidden="true"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="wa-seq-status">'+esc(status)+'</div>'+
+    '<div class="wa-seq-chips">'+chips+'</div>'+
+    '<div class="wa-seq-btns">'+
+    '<button class="btn btn-whatsapp" id="mi-seq-share" type="button">'+
+      esc(btnLabel)+'</button>'+
+    (active? '<button class="btn btn-soft" id="mi-seq-skip" type="button">Skip</button>' : "")+
+    ((active||finished)
+      ? '<button class="btn btn-ghost" id="mi-seq-stop" type="button">'+
+        (finished? "Reset" : "Stop")+'</button>' : "")+
+    '</div>'+warn+'</div>';
+}
+function miSeqScroll(){
+  var el=$("#mi-seq-card");
+  if(el && el.scrollIntoView) el.scrollIntoView({block:"center"});
+}
+function miSeqShare(){
+  if(miSeq.busy) return;
+  var groups=miAssignedGroups();
+  if(!groups.length){
+    toast("No MI leadman selected yet. Open Comments > MI Selection first.");
+    return;
+  }
+  if(!miSeq.names.length || miSeq.index>=miSeq.names.length){
+    miSeq.names=groups.map(function(g){ return g.team+"|"+g.name; });
+    miSeq.index=0; miSeq.done={};
+  }
+  var key=miSeq.names[miSeq.index];
+  var group=groups.filter(function(g){
+    return g.team+"|"+g.name===key; })[0];
+  if(!group){
+    miSeq.done[key]="skipped"; miSeq.index++; render(); miSeqScroll();
+    toast("That leadman has no MI comments now. The next leadman is ready.");
+    return;
+  }
+  miSeq.busy=true;
+  var btn=$("#mi-seq-share");
+  if(btn){ btn.disabled=true;
+    btn.textContent="Preparing MI picture for "+group.name+"..."; }
+  try{
+    var rep={key:"mi-leadman|"+key,title:group.name,
+      subtitle:"MI - Material Issue Comments ("+group.team+")",
+      leadman:group.name,comments:sortReportComments(group.comments),
+      fileBase:safeFileName(group.name)+"-MI-Comments"};
+    var items=reportPictureItems(null,null,rep,rep.fileBase+".png");
+    shareReportFiles(items,
+      function(){ downloadPictureItems(items); },
+      function(result){
+        miSeq.busy=false;
+        if(result==="cancelled"){
+          render(); miSeqScroll();
+          toast("Share cancelled. "+group.name+" is ready again \u2014 press Share MI Picture and choose WhatsApp Business.");
+          return;
+        }
+        markDataSent("MI",group.name);
+        miSeq.done[key]=result==="fallback"? "downloaded" : "shared";
+        miSeq.index++;
+        var nextKey=miSeq.names[miSeq.index];
+        var next=nextKey? nextKey.split("|")[1] : "";
+        render(); miSeqScroll();
+        toast(next
+          ? (result==="fallback"
+              ? "MI picture downloaded for "+group.name+". Next ready: "+next+"."
+              : "Done: "+group.name+" (MI). Next ready: "+next+".")
+          : "All MI leadman pictures are done. Thank you.");
+      });
+  }catch(err){
+    miSeq.busy=false; render(); miSeqScroll();
+    toast("MI picture could not be made for "+group.name+". Please press Share MI Picture again.");
+  }
+}
+function miSeqSkip(){
+  if(miSeq.busy || !miSeq.names.length || miSeq.index>=miSeq.names.length) return;
+  var key=miSeq.names[miSeq.index];
+  miSeq.done[key]="skipped"; miSeq.index++;
+  var nextKey=miSeq.names[miSeq.index];
+  render(); miSeqScroll();
+  toast(nextKey? "Skipped. Next ready: "+nextKey.split("|")[1]+"."
+               : "All MI leadman pictures are done. Thank you.");
+}
+function miSeqStop(){
+  if(miSeq.busy) return;
+  var wasFinished=miSeq.names.length>0 && miSeq.index>=miSeq.names.length;
+  miSeq={names:[],index:0,done:{},busy:false};
+  render(); miSeqScroll();
+  toast(wasFinished? "MI one-by-one sending is reset."
+                   : "MI one-by-one sending stopped. Press Start when you are ready.");
+}
+
 function leadmenHtml(){
   var groups=leadmanGroups();
   var html='<h2 class="section-title" style="margin-top:4px">Leadman-wise pending comments</h2>'+
@@ -7073,11 +8050,12 @@ function leadmenHtml(){
       ? 'Click a leadman name to see his comments. You can share his report picture or send it to WhatsApp.'
       : 'Wiring, Assembly and Label comments divided by leadman. Send each leadman his own report on WhatsApp, or share his report picture / PDF. Nothing is sent until you press Send in WhatsApp.')+'</p>';
   if(!groups.length){
+    if(!isWorker() && miComments().length) html+=miSeqHtml();
     html+='<div class="card empty"><h3>No leadman comments yet</h3><p>Upload the Master File and the Inspection Report first. Leadmen come from the Panel Details sheet.</p></div>';
     return html;
   }
   if(!isWorker())
-  html+=waSeqHtml()+
+  html+=waSeqHtml()+miSeqHtml()+
     '<div class="zip-row"><button class="btn btn-primary" id="download-zip">'+
     icon("box",17)+' Download ZIP File</button>'+
     '<span class="note">One ZIP file with every leadman\'s report picture. '+
@@ -7086,7 +8064,7 @@ function leadmenHtml(){
     var number=state.master? state.master.whatsapp[g.name.toLowerCase()] : "";
     var waNumber=cellStr(number).replace(/\D/g,"");
     var waButton=waNumber
-      ? '<a class="btn btn-whatsapp btn-sm" href="https://wa.me/'+waNumber+
+      ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(g.name)+'" href="https://wa.me/'+waNumber+
         '?text='+encodeURIComponent(whatsappText(g))+'" target="_blank" rel="noopener">Send to WhatsApp</a>'
       : '<button class="btn btn-whatsapp btn-sm" data-wa-send-missing="'+esc(g.name)+'">Send to WhatsApp</button>';
     if(isWorker()){
@@ -7107,9 +8085,18 @@ function leadmenHtml(){
       '<div class="lead-split">'+
       (g.wiring? '<span class="chip chip-cat">Wiring '+g.wiring+'</span>':"")+
       (g.assembly? '<span class="chip chip-cat">Assembly '+g.assembly+'</span>':"")+
-      (g.label? '<span class="chip chip-status">Label '+g.label+'</span>':"")+'</div>'+
+      (g.label? '<span class="chip chip-status">Label '+g.label+'</span>':"")+
+      (newCountForLeadman(g.name)
+        ? '<span class="new-chip">NEW '+newCountForLeadman(g.name)+'</span>' : "")+
+      (miCountForLeadman(g.name)
+        ? '<span class="mi-chip">MI '+miCountForLeadman(g.name)+'</span>' : "")+
+      '</div>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
       '<button class="btn btn-whatsapp btn-sm" style="flex:1 1 100%" data-share-img="'+i+'|complete">Share Picture</button>'+
+      (newCountForLeadman(g.name)
+        ? '<button class="btn btn-primary btn-sm" style="flex:1 1 100%" data-new-share="'+
+          esc(g.name)+'">Share New Comments Picture ('+
+          newCountForLeadman(g.name)+' new)</button>' : "")+
       waButton+
       '<button class="btn btn-primary btn-sm" data-wa="'+i+'">'+icon("copy",15)+' Copy WhatsApp text</button>'+
       '<button class="btn btn-soft btn-sm" data-leadman-view="'+esc(g.name)+'">See comments</button></div>'+
@@ -7368,7 +8355,9 @@ function historyHtml(){
   /* Upload History */
   if(cmp){
     html+='<div class="grid summary-grid">'+
-      [["Total",cmp.total],["New",cmp.newCount],["Existing",cmp.existing],["Updated",cmp.updated],["Closed",cmp.missing]]
+      [["Total",cmp.total],["New",cmp.newCount],["Existing",cmp.existing],["Updated",cmp.updated],
+     ["Ready for QC Review",cmp.readyCount||0],
+     ["Closed / Cleared",(cmp.missing||0)+(cmp.readyCount||0)]]
       .map(function(s){ return '<div class="card stat"><div class="n">'+s[1].toLocaleString()+'</div><div class="t">'+s[0]+'</div></div>'; }).join("")+
       '</div><p class="note">Last comparison: '+esc(cmp.file)+' · '+fmtDateTime(cmp.at)+
       (cmp.first? ' · First report, so every comment is new.':' · Compared with the previous report.')+
@@ -7610,6 +8599,7 @@ function renderApp(){
       (state.tab!=="dashboard"
         ? '<button class="top-icon-btn" data-tab="dashboard" aria-label="Back to Dashboard" '+
           'title="Back to Dashboard">'+icon("back",23)+'</button>' : "")+
+      topBellHtml()+
       topTabs.map(function(t){ return iconBtn(t,"top-icon-btn"); }).join("")+
       '<span class="top-group">'+topThemeToggleHtml()+
       '<span class="top-sep" aria-hidden="true"></span>'+
@@ -7641,6 +8631,7 @@ function renderApp(){
   '<footer>Digital Book</footer></main>';
   bindAppEvents();
   maybeNotifyReminders();
+  maybeNotifyTimers();
 }
 function goTab(tab){
   if(isWorker() && ["dashboard","leadmen","master-search"].indexOf(tab)===-1)
@@ -7688,7 +8679,8 @@ function showUploadSummary(result){
     }).join("")+
     '<tr><td data-l="Category">Unmatched panels</td><td data-l="Comments"><b>'+unmatchedPanels().length+'</b></td></tr>'+
     '</tbody></table>'+
-    (cmp.missing? '<p class="note" style="margin-top:12px">'+cmp.missing+' comment(s) are missing in the new report and counted <b>Closed</b>. See them in History and Performance.</p>':"")+
+    ((cmp.missing||cmp.readyCount)? '<p class="note" style="margin-top:12px"><b>Closed / Cleared:</b> '+(cmp.readyCount||0)+' Ready for QC Review + '+cmp.missing+' not available in the new report. See them on the Dashboard in Latest Report Changes.</p>':"")+
+    (cmp.newCount && !cmp.first? '<p class="note" style="margin-top:6px"><b>'+cmp.newCount+' new comment(s)</b> were not in the last report. Leadmen with new comments are marked NEW in Leadmen.</p>':"")+
     '<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
     '<button class="btn btn-primary" id="summary-leadmen">See leadmen</button>'+
     '<button class="btn btn-soft" id="summary-close">Close</button></div>');
@@ -7731,6 +8723,8 @@ function downloadBackupFile(){
     comments:state.comments,master:state.master,inspectionMeta:state.inspectionMeta,
     masterMeta:state.masterMeta,uploadHistory:state.uploadHistory,
     performanceLog:state.performanceLog,
+    inspectionRaw:state.inspectionRaw,miAssignments:state.miAssignments,
+    sendLog:state.sendLog,
     commentHistory:state.commentHistory,lastComparison:state.lastComparison};
   downloadFile("digital-book-backup.json",JSON.stringify(data),"application/json");
   userPrefs.lastBackupAt=Date.now(); savePrefs();
@@ -7759,6 +8753,38 @@ function maybeNotifyReminders(){
     due.forEach(function(x){ userPrefs.notified[x.id]=today; });
     savePrefs();
     new Notification("Digital Book Reminder",{body:due[0].text});
+  }catch(e){}
+}
+
+/* Timer notification: at each sending time, if the data is not
+   sent yet, notify once. New comments in the latest report also
+   notify once, so leadmen can be informed. */
+function maybeNotifyTimers(){
+  try{
+    if(!isFull() || !currentUser) return;
+    if(!userPrefs.notified) userPrefs.notified={};
+    var today=riyadhDateKey(Date.now()), changed=false;
+    var ts=timerStatus();
+    if(ts.active && userPrefs.notified["timer-"+ts.active.id]!==today){
+      userPrefs.notified["timer-"+ts.active.id]=today; changed=true;
+      var msg="Sending time "+ts.active.label+
+        ": please send the data to the leadmen now.";
+      toast(msg);
+      if("Notification" in window && Notification.permission==="granted")
+        new Notification("Digital Book - Sending Time",{body:msg});
+    }
+    var chg=latestChanges();
+    if(chg.newCount>0 && chg.cmp && !sentAfterReport() &&
+       riyadhDateKey(chg.cmp.at)===today &&
+       userPrefs.notified["new-"+chg.cmp.at]!==today){
+      userPrefs.notified["new-"+chg.cmp.at]=today; changed=true;
+      var msg2=chg.newCount+" new comment(s) came in the latest report. "+
+        "Please notify the leadmen. Closed / Cleared: "+chg.closedCount+".";
+      toast(msg2);
+      if("Notification" in window && Notification.permission==="granted")
+        new Notification("Digital Book - New Comments",{body:msg2});
+    }
+    if(changed) savePrefs();
   }catch(e){}
 }
 
@@ -8010,8 +9036,117 @@ function bindAppEvents(){
   });
   var dashRequest=$("#dash-request-update");
   if(dashRequest) dashRequest.addEventListener("click",requestReportUpdate);
-  var dashBell=$("#dash-reminders");
-  if(dashBell) dashBell.addEventListener("click",openReminders);
+  var topBell=$("#top-reminders");
+  if(topBell) topBell.addEventListener("click",openReminders);
+  var dashDownload=$("#dash-download-report");
+  if(dashDownload) dashDownload.addEventListener("click",
+    downloadLatestInspectionReport);
+  var uploadsDownload=$("#uploads-download-report");
+  if(uploadsDownload) uploadsDownload.addEventListener("click",
+    downloadLatestInspectionReport);
+  var dashCustomize=$("#dash-customize");
+  if(dashCustomize) dashCustomize.addEventListener("click",
+    openCustomizeDashboard);
+  document.querySelectorAll("[data-dash-hide]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-dash-hide");
+      if(!userPrefs.dashboardHidden) userPrefs.dashboardHidden={};
+      userPrefs.dashboardHidden[id]=true;
+      savePrefs(); render();
+      toast("Hidden from Dashboard. Press Show / Hide above to show it again.");
+    });
+  });
+  /* Latest report changes buttons */
+  function seeNewComments(){
+    state.filters={q:"",category:"all",status:"all",leadman:"all",
+      bay:"all",defect:"all",team:"all",change:"new"};
+    goTab("comments");
+  }
+  ["#changes-new","#changes-see-new"].forEach(function(sel){
+    var b=$(sel); if(b) b.addEventListener("click",seeNewComments);
+  });
+  ["#changes-closed","#changes-see-closed"].forEach(function(sel){
+    var b=$(sel); if(b) b.addEventListener("click",openClosedCleared);
+  });
+  var changesNotify=$("#changes-notify");
+  if(changesNotify) changesNotify.addEventListener("click",function(){
+    goTab("leadmen");
+    toast("Leadmen with NEW comments are marked. Press Share New Comments Picture for each leadman, or send all pictures one by one.");
+  });
+  /* MI Selection */
+  var miBtn=$("#mi-selection-btn");
+  if(miBtn) miBtn.addEventListener("click",function(){
+    state.miOpen=!state.miOpen;
+    var y=window.scrollY; render(); window.scrollTo({top:y});
+    if(state.miOpen){
+      var panel=$("#mi-panel");
+      if(panel) panel.scrollIntoView({block:"start"});
+    }
+  });
+  document.querySelectorAll("[data-mi-filter]").forEach(function(b){
+    b.addEventListener("click",function(){
+      state.miFilter=b.getAttribute("data-mi-filter");
+      var y=window.scrollY; render(); window.scrollTo({top:y});
+    });
+  });
+  document.querySelectorAll("[data-mi-select]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var parts=b.getAttribute("data-mi-select").split("|");
+      var c=state.comments[Number(parts[0])], team=parts[1];
+      if(!c) return;
+      var info=masterPanel(c.panel);
+      var name=info? cellStr(team==="Wiring"? info.wiring : info.assembly) : "";
+      if(!name){
+        toast(team+" leadman for panel "+(c.panel||"-")+
+          " is not in the Master File. Please add it and upload the Master File again.");
+        return;
+      }
+      if(!state.miAssignments) state.miAssignments={};
+      var key=commentKey(c), cur=state.miAssignments[key];
+      var y=window.scrollY;
+      if(cur && cur.team===team){
+        delete state.miAssignments[key];
+        scheduleHistorySync(); render(); window.scrollTo({top:y});
+        toast("MI selection removed for panel "+(c.panel||"-")+".");
+        return;
+      }
+      state.miAssignments[key]={team:team,leadman:name,panel:c.panel||"",
+        at:Date.now(),by:currentUser? currentUser.username : ""};
+      scheduleHistorySync(); render(); window.scrollTo({top:y});
+      toast("Saved automatically: panel "+(c.panel||"-")+
+        " MI comment → "+name+" ("+team+").");
+    });
+  });
+  /* Send MI Comments one by one */
+  var miSeqBtn=$("#mi-seq-share");
+  if(miSeqBtn) miSeqBtn.addEventListener("click",miSeqShare);
+  var miSeqSkipBtn=$("#mi-seq-skip");
+  if(miSeqSkipBtn) miSeqSkipBtn.addEventListener("click",miSeqSkip);
+  var miSeqStopBtn=$("#mi-seq-stop");
+  if(miSeqStopBtn) miSeqStopBtn.addEventListener("click",miSeqStop);
+  var miGoSelect=$("#mi-go-select");
+  if(miGoSelect) miGoSelect.addEventListener("click",function(){
+    state.miOpen=true; state.miFilter="unselected";
+    goTab("comments");
+    setTimeout(function(){
+      var panel=$("#mi-panel");
+      if(panel) panel.scrollIntoView({block:"start"});
+    },60);
+  });
+  /* Share only the NEW comments of one leadman */
+  document.querySelectorAll("[data-new-share]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var rep=resolveReport("new-leadman|"+b.getAttribute("data-new-share"));
+      if(rep && rep.comments.length) shareClickedPicture(rep);
+      else toast("No new comments for this leadman in the latest report.");
+    });
+  });
+  /* WhatsApp send link counts as data sent for the timer */
+  document.querySelectorAll("[data-wa-link]").forEach(function(a){
+    a.addEventListener("click",function(){
+      markDataSent("WhatsApp",a.getAttribute("data-wa-link"));
+    });
+  });
   var dataStatusBtn=$("#data-status-btn");
   if(dataStatusBtn) dataStatusBtn.addEventListener("click",function(){
     var info=dataStatusInfo();
@@ -8084,7 +9219,9 @@ function bindAppEvents(){
   document.querySelectorAll("[data-kpi]").forEach(function(b){
     b.addEventListener("click",function(){
       var id=b.getAttribute("data-kpi");
-      state.filters={q:"",category:"all",status:"all",leadman:"all",bay:"all",defect:"all",team:"all"};
+      if(id==="closed"){ openClosedCleared(); return; }
+      state.filters={q:"",category:"all",status:"all",leadman:"all",bay:"all",defect:"all",team:"all",change:"all"};
+      if(id==="new"){ state.filters.change="new"; goTab("comments"); return; }
       if(id==="wiring"){ state.filters.category="prod"; state.filters.team="Wiring"; }
       else if(id==="assembly"){ state.filters.category="prod"; state.filters.team="Assembly"; }
       else if(id!=="total") state.filters.category=id;
@@ -8116,7 +9253,7 @@ function bindAppEvents(){
   }
   var clear=$("#clear-filters");
   if(clear) clear.addEventListener("click",function(){
-    state.filters={q:"",category:"all",status:"all",leadman:"all",bay:"all",defect:"all",team:"all"};
+    state.filters={q:"",category:"all",status:"all",leadman:"all",bay:"all",defect:"all",team:"all",change:"all"};
     userPrefs.commentFilters=null; savePrefs();
     state.showLimit=100; render();
   });
@@ -8643,7 +9780,7 @@ function bindAppEvents(){
       var data=JSON.parse(text);
       if(!data || data.app!=="comments-management-system" || !Array.isArray(data.comments))
         throw new Error("This is not a backup file of this system.");
-      ["comments","master","inspectionMeta","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison"]
+      ["comments","master","inspectionMeta","inspectionRaw","miAssignments","sendLog","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison"]
         .forEach(function(k){ if(data[k]!=null) state[k]=data[k]; });
       fixStoredMasterLocations();
       reclassifyAll();
@@ -8668,6 +9805,7 @@ function bindAppEvents(){
       idbDel(STATE_KEY).then(function(){
         try{ localStorage.removeItem(STATE_KEY); }catch(e){}
         state.comments=[]; state.master=null; state.inspectionMeta=null; state.masterMeta=null;
+        state.inspectionRaw=null; state.miAssignments={}; state.sendLog=[];
         state.uploadHistory=[]; state.performanceLog=[];
         state.commentHistory={}; state.lastComparison=null;
         state.masterSearch={method:state.masterSearch.method||"panels",methodOpen:false,
@@ -8751,6 +9889,25 @@ setInterval(function(){
   touchLoginRow(); /* keep "online now" fresh in History */
   sbCheckForNewData();
 },60000);
+/* Sending timers tick every 30 seconds: notify at the sending time
+   and keep the Dashboard timer card fresh, without disturbing
+   typing, an open report, or the menu. */
+var lastTimerMinute=-1;
+setInterval(function(){
+  if(!currentUser) return;
+  maybeNotifyTimers();
+  var minute=riyadhNowParts().minutes;
+  if(minute===lastTimerMinute) return;
+  lastTimerMinute=minute;
+  if(state.tab!=="dashboard" || state.menuOpen || uploadBusy) return;
+  if(document.visibilityState && document.visibilityState!=="visible") return;
+  var ae=document.activeElement;
+  if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||"")) return;
+  if($("#modal-root") && $("#modal-root").innerHTML) return;
+  var y=window.scrollY;
+  render();
+  window.scrollTo({top:y});
+},30000);
 loadState().then(function(){
   /* Secure system: older versions preloaded a report and WhatsApp
      numbers inside the page code. That data is deleted from this

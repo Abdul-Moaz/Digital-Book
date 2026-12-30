@@ -4,13 +4,21 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
+<meta name="referrer" content="no-referrer" />
+<!-- Security: only this page, Google Fonts, the two pinned CDN scripts
+     and the exact Digital-Book Supabase project may load/connect
+     (connect-src is pinned to htkgaqcybchgvobvylcs.supabase.co - no
+     wildcard, no localhost). 'unsafe-inline' stays because this
+     single-file page uses inline script/style; objects, frames and
+     form posts to other sites are blocked. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://htkgaqcybchgvobvylcs.supabase.co; media-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23123a8f'/%3E%3Cpath d='M24 12c-3-2.6-7-4-13-4v24c6 0 10 1.4 13 4 3-2.6 7-4 13-4V8c-6 0-10 1.4-13 4zm0 0v24' fill='none' stroke='%23a5f3fc' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='15' cy='27' r='2.2' fill='%23a5f3fc'/%3E%3Ccircle cx='33' cy='27' r='2.2' fill='%23a5f3fc'/%3E%3C/svg%3E" />
 <title>Digital Book</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
 <style>
 :root{
   --blue:#0b5fa5; --blue2:#083b6e; --green:#0e9f6e; --green2:#0b7a55;
@@ -1722,7 +1730,16 @@ function loadState(){
    Existing saved data/settings are never touched by accounts. */
 var ACCOUNTS_KEY="cms_accounts_v1", SESSION_KEY="cms_session_v1",
     COLUMNS_KEY="cms_report_columns_v1", VIEW_KEY="cms_shown_data_v1",
-    PREFS_KEY="cms_user_prefs_v1";
+    PREFS_KEY="cms_user_prefs_v1",
+    CLEAR_PREFS_KEY="cms_clear_prefs_on_logout_v1";
+/* Security limits: strong new passwords and bounded file parsing, so a
+   crafted or huge Excel/backup file cannot freeze or exploit the page.
+   Existing passwords keep working; the minimum applies to new/changed
+   passwords only. */
+var MIN_PASSWORD_LENGTH=10;
+var MAX_EXCEL_FILE_BYTES=25*1024*1024;
+var MAX_BACKUP_FILE_BYTES=50*1024*1024;
+var MAX_SHEET_ROWS=120000, MAX_SHEET_COLS=256, MAX_WORKBOOK_SHEETS=30;
 /* Every selection the user makes becomes his default: search method,
    theme, selected charts, reminders and performance range are saved
    per account and come back when the app / page opens next time. */
@@ -1747,6 +1764,34 @@ function savePrefs(){
     localStorage.setItem(PREFS_KEY,JSON.stringify(map));
   }catch(e){}
   scheduleSbSettingsSave(); /* auto-save settings to Supabase too */
+}
+/* Optional shared-device protection (Settings > Your Account): remove
+   this user's device preference copies on logout. The choice itself is
+   kept separately, and Supabase settings still load again on login. */
+function clearPrefsOnLogoutEnabled(username){
+  try{
+    var map=JSON.parse(localStorage.getItem(CLEAR_PREFS_KEY)||"{}");
+    return !!(username && map[username]);
+  }catch(e){ return false; }
+}
+function setClearPrefsOnLogout(username,on){
+  try{
+    var map=JSON.parse(localStorage.getItem(CLEAR_PREFS_KEY)||"{}");
+    if(on) map[username]=true; else delete map[username];
+    localStorage.setItem(CLEAR_PREFS_KEY,JSON.stringify(map));
+  }catch(e){}
+}
+function clearDevicePrefsFor(username){
+  if(!username) return;
+  [PREFS_KEY,COLUMNS_KEY,VIEW_KEY].forEach(function(key){
+    try{
+      var map=JSON.parse(localStorage.getItem(key)||"{}");
+      if(map && typeof map==="object"){
+        delete map[username];
+        localStorage.setItem(key,JSON.stringify(map));
+      }
+    }catch(e){}
+  });
 }
 function applyTheme(){
   var t=userPrefs.theme||"system";
@@ -1780,28 +1825,85 @@ function saveAccounts(a){
 }
 function isFull(){ return !!(currentUser && currentUser.role==="full"); }
 function isWorker(){ return !!(currentUser && currentUser.role==="worker"); }
-function hashPassword(pw, salt){
-  var text=salt+"::"+pw;
-  if(window.crypto && crypto.subtle && crypto.subtle.digest){
-    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function(buf){
-      return Array.prototype.map.call(new Uint8Array(buf),function(b){
-        return ("0"+b.toString(16)).slice(-2); }).join("");
-    });
-  }
-  var h1=5381,h2=52711; // fallback only if WebCrypto is unavailable
-  for(var i=0;i<text.length;i++){ var c=text.charCodeAt(i); h1=((h1*33)^c)>>>0; h2=((h2*31)+c)>>>0; }
-  return Promise.resolve("fb"+h1.toString(16)+h2.toString(16));
+/* Local fallback passwords: PBKDF2-HMAC-SHA-256 (120,000 rounds) with a
+   random salt from crypto.getRandomValues. No weak fallback: without
+   WebCrypto (secure HTTPS context) creating/checking a local password
+   fails safely instead of using a weak hash. Older SHA-256 credentials
+   still verify once and are upgraded to PBKDF2 on successful login. */
+var PBKDF2_ITERATIONS=120000;
+function bytesToHex(bytes){
+  return Array.prototype.map.call(bytes,function(b){
+    return ("0"+b.toString(16)).slice(-2); }).join("");
+}
+function hexToBytes(hex){
+  var out=new Uint8Array(Math.floor(String(hex||"").length/2));
+  for(var i=0;i<out.length;i++)
+    out[i]=parseInt(String(hex).substr(i*2,2),16)||0;
+  return out;
+}
+function requireWebCrypto(){
+  if(!window.crypto || !crypto.subtle || !crypto.getRandomValues)
+    throw new Error("Secure password hashing needs HTTPS (WebCrypto). "+
+      "Please open Digital Book on its https:// address.");
+  return crypto.subtle;
+}
+function hashPassword(pw, saltHex, iterations){
+  var subtle;
+  try{ subtle=requireWebCrypto(); }catch(e){ return Promise.reject(e); }
+  return subtle.importKey("raw",new TextEncoder().encode(String(pw)),
+    {name:"PBKDF2"},false,["deriveBits"]).then(function(key){
+    return subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",
+      salt:hexToBytes(saltHex),iterations:iterations||PBKDF2_ITERATIONS},
+      key,256);
+  }).then(function(buf){ return bytesToHex(new Uint8Array(buf)); });
+}
+function legacyHashPassword(pw, salt){
+  var subtle;
+  try{ subtle=requireWebCrypto(); }catch(e){ return Promise.reject(e); }
+  return subtle.digest("SHA-256",
+    new TextEncoder().encode(salt+"::"+pw)).then(function(buf){
+    return bytesToHex(new Uint8Array(buf)); });
+}
+function constantTimeEqual(a,b){
+  a=String(a||""); b=String(b||"");
+  var diff=a.length^b.length, n=Math.max(a.length,b.length);
+  for(var i=0;i<n;i++)
+    diff|=(a.charCodeAt(i%a.length||0)||0)^(b.charCodeAt(i%b.length||0)||0);
+  return diff===0;
 }
 function makeCredential(username,pw){
-  var salt=Math.random().toString(36).slice(2)+Date.now().toString(36)+
-    Math.random().toString(36).slice(2);
-  return hashPassword(pw,salt).then(function(h){
-    return {username:username,salt:salt,hash:h};
+  try{ requireWebCrypto(); }catch(e){ return Promise.reject(e); }
+  var saltBytes=new Uint8Array(16);
+  crypto.getRandomValues(saltBytes);
+  var salt=bytesToHex(saltBytes);
+  return hashPassword(pw,salt,PBKDF2_ITERATIONS).then(function(h){
+    return {username:username,salt:salt,hash:h,algo:"pbkdf2-sha256",
+      iterations:PBKDF2_ITERATIONS};
   });
 }
 function checkCredential(cred,pw){
-  if(!cred) return Promise.resolve(false);
-  return hashPassword(pw,cred.salt).then(function(h){ return h===cred.hash; });
+  if(!cred || !cred.salt || !cred.hash) return Promise.resolve(false);
+  var work=(cred.algo==="pbkdf2-sha256")
+    ? hashPassword(pw,cred.salt,cred.iterations||PBKDF2_ITERATIONS)
+    : legacyHashPassword(pw,cred.salt);
+  return work.then(function(h){ return constantTimeEqual(h,cred.hash); })
+    .catch(function(){ return false; });
+}
+/* After a correct old-format login, silently re-save as PBKDF2. */
+function upgradeCredentialIfNeeded(cred,pw,role){
+  if(!cred || cred.algo==="pbkdf2-sha256") return;
+  makeCredential(cred.username,pw).then(function(fresh){
+    fresh.displayName=cred.displayName; fresh.roleTitle=cred.roleTitle;
+    var a=getAccounts();
+    if(role==="full" && a.full &&
+       a.full.username.toLowerCase()===cred.username.toLowerCase()){
+      a.full=fresh; saveAccounts(a);
+    } else if(role==="worker"){
+      var i=a.workers.findIndex(function(w){
+        return w.username.toLowerCase()===cred.username.toLowerCase(); });
+      if(i>-1){ a.workers[i]=fresh; saveAccounts(a); }
+    }
+  }).catch(function(){});
 }
 function usernameTaken(username,accounts){
   var u=cellStr(username).toLowerCase();
@@ -1860,6 +1962,7 @@ function restoreSession(){
   }catch(e){}
 }
 function logout(){
+  var logoutUsername=currentUser? currentUser.username : "";
   markLogoutRow();
   var wasSupabase=!!(currentUser && currentUser.source==="supabase");
   if(wasSupabase && currentUser.accessToken && supabaseConnected()){
@@ -1876,6 +1979,8 @@ function logout(){
   if(wasSupabase){ wipeLocalDataCache(); sbResetSyncState();
     sbSetPending(false); /* wiped cache must never be pushed back empty */ }
   try{ sessionStorage.removeItem(SESSION_KEY); }catch(e){}
+  if(clearPrefsOnLogoutEnabled(logoutUsername))
+    clearDevicePrefsFor(logoutUsername);
   render();
 }
 
@@ -1906,7 +2011,40 @@ var supabaseUsers=null, supabaseUsersLoading=false, supabaseStatus=null;
 var SUPABASE_SQL=[
 "-- Digital Book: Supabase secure system setup (users + data)",
 "-- Run this one time in Supabase: SQL Editor > New query > Run.",
-"-- Also turn OFF 'Confirm email' in Authentication > Sign In / Providers > Email.",
+"-- SECURITY CHECKLIST (Supabase Dashboard, one time):",
+"-- ORDER: upload this new HTML first, login as Admin, run this SQL,",
+"-- deploy the Edge Function (Settings > Advanced), then finish below.",
+"-- 1) Authentication > Sign In / Providers: turn OFF public sign-ups",
+"--    ('Allow new users to sign up' = OFF). User create/delete now",
+"--    goes through the Admin Edge Function, never public signup, so",
+"--    outsiders cannot register with the anon key in this page.",
+"-- 2) Authentication > Sign In / Providers > Email: turn OFF",
+"--    'Confirm email'. Username logins use a synthetic email",
+"--    (username@users.digital-book.app) as a login ID only - it is",
+"--    not a real mailbox. Never rely on confirm-email or password-",
+"--    reset emails to that domain, and do not change the domain for",
+"--    existing users or their logins break. If a user forgets his",
+"--    password, Admin resets it in Supabase Dashboard >",
+"--    Authentication > Users (or delete + recreate the user). For",
+"--    any new setup, only use a synthetic domain you own yourself.",
+"-- 3) Authentication > Passwords/Security: minimum password length",
+"--    10-12 and turn ON Leaked Password Protection if your plan",
+"--    has it. Turn ON MFA (2FA) for your own Supabase Dashboard",
+"--    account login (supabase.com) - that protects the project",
+"--    settings. This page does not ask an MFA code yet, so do NOT",
+"--    add an aal2 RLS rule or enforce MFA for app users until the",
+"--    page supports MFA, or Admin/worker logins will break.",
+"-- 4) Authentication > URL Configuration: Site URL and Redirect",
+"--    URLs = your exact HTTPS page address only, no wildcards.",
+"-- 5) Confirm Row Level Security (RLS) is ON for every",
+"--    digital_book_* table (this script enables it; verify it), and",
+"--    your Admin row exists in digital_book_profiles with",
+"--    access_role = 'full' (there is no first-admin bootstrap).",
+"-- 6) After running: use 'Check Public Access' in Settings. Without",
+"--    login, SELECT must return 0 rows and INSERT/UPDATE/DELETE and",
+"--    public signup must all be blocked.",
+"-- 7) Never put the service_role key in this page or GitHub. It",
+"--    belongs only inside the Edge Function (auto-provided there).",
 "create table if not exists public.digital_book_profiles (",
 "  id uuid primary key references auth.users(id) on delete cascade,",
 "  username text not null unique,",
@@ -1920,11 +2058,6 @@ var SUPABASE_SQL=[
 "returns boolean language sql security definer set search_path = public as $$",
 "  select exists (select 1 from public.digital_book_profiles",
 "                 where id = auth.uid() and access_role = 'full');",
-"$$;",
-"create or replace function public.digital_book_has_admin()",
-"returns boolean language sql security definer set search_path = public as $$",
-"  select exists (select 1 from public.digital_book_profiles",
-"                 where access_role = 'full');",
 "$$;",
 "create or replace function public.digital_book_is_user()",
 "returns boolean language sql security definer set search_path = public as $$",
@@ -1940,11 +2073,15 @@ var SUPABASE_SQL=[
 "  for select to authenticated",
 "  using (id = auth.uid() or public.digital_book_is_admin());",
 "drop policy if exists digital_book_insert on public.digital_book_profiles;",
+"-- No first-admin bootstrap: only an existing Admin can add profiles.",
 "create policy digital_book_insert on public.digital_book_profiles",
 "  for insert to authenticated",
-"  with check (public.digital_book_is_admin() or",
-"    (id = auth.uid() and access_role = 'full'",
-"     and not public.digital_book_has_admin()));",
+"  with check (public.digital_book_is_admin());",
+"drop function if exists public.digital_book_has_admin();",
+"revoke all on function public.digital_book_is_admin() from public, anon;",
+"revoke all on function public.digital_book_is_user() from public, anon;",
+"grant execute on function public.digital_book_is_admin() to authenticated;",
+"grant execute on function public.digital_book_is_user() to authenticated;",
 "drop policy if exists digital_book_update on public.digital_book_profiles;",
 "create policy digital_book_update on public.digital_book_profiles",
 "  for update to authenticated",
@@ -1954,7 +2091,7 @@ var SUPABASE_SQL=[
 "create policy digital_book_delete on public.digital_book_profiles",
 "  for delete to authenticated",
 "  using (public.digital_book_is_admin() and id <> auth.uid());",
-"grant select on public.digital_book_profiles to anon;",
+"revoke all on public.digital_book_profiles from public, anon;",
 "grant select, insert, update, delete on public.digital_book_profiles to authenticated;",
 "-- Inspection Report comments + report info",
 "create table if not exists public.digital_book_inspection (",
@@ -1973,9 +2110,11 @@ var SUPABASE_SQL=[
 "  for all to authenticated",
 "  using (public.digital_book_is_admin())",
 "  with check (public.digital_book_is_admin());",
-"grant select on public.digital_book_inspection to anon;",
+"revoke all on public.digital_book_inspection from public, anon;",
 "grant select, insert, update, delete on public.digital_book_inspection to authenticated;",
-"-- Master File panels, packing dates, WhatsApp details",
+"-- Master File panels and packing dates. WhatsApp numbers are NOT",
+"-- stored here any more: they live in the Admin-only table below,",
+"-- so a Worker login can never read them through the API.",
 "create table if not exists public.digital_book_master (",
 "  id int primary key check (id = 1),",
 "  payload jsonb not null default '{}'::jsonb,",
@@ -1992,9 +2131,11 @@ var SUPABASE_SQL=[
 "  for all to authenticated",
 "  using (public.digital_book_is_admin())",
 "  with check (public.digital_book_is_admin());",
-"grant select on public.digital_book_master to anon;",
+"revoke all on public.digital_book_master from public, anon;",
 "grant select, insert, update, delete on public.digital_book_master to authenticated;",
-"-- Upload history, performance, comment history",
+"-- Worker-safe shared data only (MI assignments, update requests).",
+"-- Upload/performance/comment history and the raw report live in",
+"-- the Admin-only table below.",
 "create table if not exists public.digital_book_history (",
 "  id int primary key check (id = 1),",
 "  payload jsonb not null default '{}'::jsonb,",
@@ -2011,7 +2152,7 @@ var SUPABASE_SQL=[
 "  for all to authenticated",
 "  using (public.digital_book_is_admin())",
 "  with check (public.digital_book_is_admin());",
-"grant select on public.digital_book_history to anon;",
+"revoke all on public.digital_book_history from public, anon;",
 "grant select, insert, update, delete on public.digital_book_history to authenticated;",
 "-- Each user's own settings (theme, reminders, search method, report",
 "-- columns, selected charts...). A user can read/write ONLY his own",
@@ -2027,7 +2168,7 @@ var SUPABASE_SQL=[
 "  for all to authenticated",
 "  using (user_id = auth.uid() and public.digital_book_is_user())",
 "  with check (user_id = auth.uid() and public.digital_book_is_user());",
-"grant select on public.digital_book_user_settings to anon;",
+"revoke all on public.digital_book_user_settings from public, anon;",
 "grant select, insert, update, delete on public.digital_book_user_settings to authenticated;",
 "-- User login history + who is online now (one row per login).",
 "-- A user can add/update only his own row; the Admin can see all.",
@@ -2051,12 +2192,60 @@ var SUPABASE_SQL=[
 "  for insert to authenticated",
 "  with check (user_id = auth.uid() and public.digital_book_is_user());",
 "drop policy if exists digital_book_login_history_update on public.digital_book_login_history;",
+"-- Update: own row only, and only while still a Digital Book user.",
+"-- Column grants + trigger below protect identity/login columns:",
+"-- a user can change only last_seen_at and logout_at.",
 "create policy digital_book_login_history_update on public.digital_book_login_history",
 "  for update to authenticated",
-"  using (user_id = auth.uid())",
-"  with check (user_id = auth.uid());",
-"grant select on public.digital_book_login_history to anon;",
-"grant select, insert, update on public.digital_book_login_history to authenticated;",
+"  using (user_id = auth.uid() and public.digital_book_is_user())",
+"  with check (user_id = auth.uid() and public.digital_book_is_user());",
+"revoke all on public.digital_book_login_history from public, anon;",
+"revoke insert, update on public.digital_book_login_history from authenticated;",
+"grant select on public.digital_book_login_history to authenticated;",
+"grant insert (user_id, username, display_name, role_title)",
+"  on public.digital_book_login_history to authenticated;",
+"grant update (last_seen_at, logout_at)",
+"  on public.digital_book_login_history to authenticated;",
+"create or replace function public.digital_book_login_identity()",
+"returns trigger language plpgsql security definer",
+"set search_path = public as $$",
+"begin",
+"  if auth.uid() is null then return new; end if;",
+"  select username, display_name, role_title",
+"    into new.username, new.display_name, new.role_title",
+"    from public.digital_book_profiles where id = auth.uid();",
+"  if not found then",
+"    raise exception 'Digital Book profile required';",
+"  end if;",
+"  new.user_id := auth.uid();",
+"  return new;",
+"end;",
+"$$;",
+"drop trigger if exists digital_book_login_identity_trg",
+"  on public.digital_book_login_history;",
+"create trigger digital_book_login_identity_trg",
+"  before insert on public.digital_book_login_history",
+"  for each row execute function public.digital_book_login_identity();",
+"create or replace function public.digital_book_login_protect()",
+"returns trigger language plpgsql security definer",
+"set search_path = public as $$",
+"begin",
+"  if auth.uid() is null then return new; end if;",
+"  new.user_id := old.user_id;",
+"  new.username := old.username;",
+"  new.display_name := old.display_name;",
+"  new.role_title := old.role_title;",
+"  new.login_at := old.login_at;",
+"  return new;",
+"end;",
+"$$;",
+"drop trigger if exists digital_book_login_protect_trg",
+"  on public.digital_book_login_history;",
+"create trigger digital_book_login_protect_trg",
+"  before update on public.digital_book_login_history",
+"  for each row execute function public.digital_book_login_protect();",
+"revoke all on function public.digital_book_login_identity() from public, anon, authenticated;",
+"revoke all on function public.digital_book_login_protect() from public, anon, authenticated;",
 "-- Update requests: any logged-in user can request a fresh report",
 "-- update; the Admin sees every request and marks it done.",
 "create table if not exists public.digital_book_update_requests (",
@@ -2074,17 +2263,269 @@ var SUPABASE_SQL=[
 "  for select to authenticated",
 "  using (user_id = auth.uid() or public.digital_book_is_admin());",
 "drop policy if exists digital_book_update_requests_insert on public.digital_book_update_requests;",
+"-- Insert: own identity only, always starting as pending with no",
+"-- done time. The trigger forces identity from the profile, so a",
+"-- user cannot fake another name or a finished request.",
 "create policy digital_book_update_requests_insert on public.digital_book_update_requests",
 "  for insert to authenticated",
-"  with check (user_id = auth.uid() and public.digital_book_is_user());",
+"  with check (user_id = auth.uid() and public.digital_book_is_user()",
+"    and status = 'pending' and done_at is null);",
 "drop policy if exists digital_book_update_requests_update on public.digital_book_update_requests;",
 "create policy digital_book_update_requests_update on public.digital_book_update_requests",
 "  for update to authenticated",
 "  using (public.digital_book_is_admin())",
+"  with check (public.digital_book_is_admin()",
+"    and status in ('pending','done'));",
+"revoke all on public.digital_book_update_requests from public, anon;",
+"revoke insert on public.digital_book_update_requests from authenticated;",
+"grant select, update on public.digital_book_update_requests to authenticated;",
+"grant insert (user_id, username, display_name)",
+"  on public.digital_book_update_requests to authenticated;",
+"create or replace function public.digital_book_request_identity()",
+"returns trigger language plpgsql security definer",
+"set search_path = public as $$",
+"begin",
+"  if auth.uid() is null then return new; end if;",
+"  select username, display_name",
+"    into new.username, new.display_name",
+"    from public.digital_book_profiles where id = auth.uid();",
+"  if not found then",
+"    raise exception 'Digital Book profile required';",
+"  end if;",
+"  new.user_id := auth.uid();",
+"  new.status := 'pending';",
+"  new.done_at := null;",
+"  return new;",
+"end;",
+"$$;",
+"drop trigger if exists digital_book_request_identity_trg",
+"  on public.digital_book_update_requests;",
+"create trigger digital_book_request_identity_trg",
+"  before insert on public.digital_book_update_requests",
+"  for each row execute function public.digital_book_request_identity();",
+"revoke all on function public.digital_book_request_identity() from public, anon, authenticated;",
+"-- Admin-only sensitive data: WhatsApp numbers, raw Inspection",
+"-- Report rows, upload/performance/comment history, sending log.",
+"-- Workers get no policy here, so their API can never read it.",
+"create table if not exists public.digital_book_admin_data (",
+"  id int primary key check (id = 1),",
+"  payload jsonb not null default '{}'::jsonb,",
+"  updated_by text,",
+"  updated_at timestamptz not null default now()",
+");",
+"alter table public.digital_book_admin_data enable row level security;",
+"drop policy if exists digital_book_admin_data_select on public.digital_book_admin_data;",
+"create policy digital_book_admin_data_select on public.digital_book_admin_data",
+"  for select to authenticated",
+"  using (public.digital_book_is_admin());",
+"drop policy if exists digital_book_admin_data_write on public.digital_book_admin_data;",
+"create policy digital_book_admin_data_write on public.digital_book_admin_data",
+"  for all to authenticated",
+"  using (public.digital_book_is_admin())",
 "  with check (public.digital_book_is_admin());",
-"grant select on public.digital_book_update_requests to anon;",
-"grant select, insert, update on public.digital_book_update_requests to authenticated;",
-"-- Public check: without login, every table above must return 0 rows."
+"revoke all on public.digital_book_admin_data from public, anon;",
+"grant select, insert, update, delete on public.digital_book_admin_data to authenticated;",
+"-- One-time migration: copy sensitive fields out of the Worker-",
+"-- readable tables into Admin-only storage, then strip them there.",
+"-- Re-running is safe: non-empty migrated values win, nothing is",
+"-- stripped before its copy exists above.",
+"insert into public.digital_book_admin_data (id, payload, updated_by)",
+"select 1, jsonb_build_object(",
+"  'whatsapp', coalesce((select payload->'master'->'whatsapp'",
+"    from public.digital_book_master where id = 1), '{}'::jsonb),",
+"  'whatsappCount', coalesce((select case",
+"      when payload->'master'->>'whatsappCount' ~ '^[0-9]+$'",
+"      then (payload->'master'->>'whatsappCount')::int else 0 end",
+"    from public.digital_book_master where id = 1), 0),",
+"  'inspectionRaw', (select payload->'inspectionRaw'",
+"    from public.digital_book_inspection where id = 1),",
+"  'uploadHistory', coalesce((select payload->'uploadHistory'",
+"    from public.digital_book_history where id = 1), '[]'::jsonb),",
+"  'performanceLog', coalesce((select payload->'performanceLog'",
+"    from public.digital_book_history where id = 1), '[]'::jsonb),",
+"  'commentHistory', coalesce((select payload->'commentHistory'",
+"    from public.digital_book_history where id = 1), '{}'::jsonb),",
+"  'sendLog', coalesce((select payload->'sendLog'",
+"    from public.digital_book_history where id = 1), '[]'::jsonb)",
+"), 'sql-migration'",
+"on conflict (id) do update set payload = jsonb_build_object(",
+"  'whatsapp', case when excluded.payload->'whatsapp' <> '{}'::jsonb",
+"    then excluded.payload->'whatsapp'",
+"    else coalesce(digital_book_admin_data.payload->'whatsapp','{}'::jsonb) end,",
+"  'whatsappCount', case when excluded.payload->'whatsapp' <> '{}'::jsonb",
+"    then excluded.payload->'whatsappCount'",
+"    else coalesce(digital_book_admin_data.payload->'whatsappCount','0'::jsonb) end,",
+"  'inspectionRaw', coalesce(excluded.payload->'inspectionRaw',",
+"    digital_book_admin_data.payload->'inspectionRaw'),",
+"  'uploadHistory', case when excluded.payload->'uploadHistory' <> '[]'::jsonb",
+"    then excluded.payload->'uploadHistory'",
+"    else coalesce(digital_book_admin_data.payload->'uploadHistory','[]'::jsonb) end,",
+"  'performanceLog', case when excluded.payload->'performanceLog' <> '[]'::jsonb",
+"    then excluded.payload->'performanceLog'",
+"    else coalesce(digital_book_admin_data.payload->'performanceLog','[]'::jsonb) end,",
+"  'commentHistory', case when excluded.payload->'commentHistory' <> '{}'::jsonb",
+"    then excluded.payload->'commentHistory'",
+"    else coalesce(digital_book_admin_data.payload->'commentHistory','{}'::jsonb) end,",
+"  'sendLog', case when excluded.payload->'sendLog' <> '[]'::jsonb",
+"    then excluded.payload->'sendLog'",
+"    else coalesce(digital_book_admin_data.payload->'sendLog','[]'::jsonb) end",
+");",
+"update public.digital_book_master",
+"  set payload = jsonb_set(jsonb_set(payload,",
+"      '{master,whatsapp}', '{}'::jsonb),",
+"      '{master,whatsappCount}', '0'::jsonb)",
+"  where payload->'master' ? 'whatsapp'",
+"    and (coalesce((select payload->'whatsapp'",
+"        from public.digital_book_admin_data where id = 1), '{}'::jsonb)",
+"        <> '{}'::jsonb",
+"      or coalesce(payload->'master'->'whatsapp', '{}'::jsonb) = '{}'::jsonb);",
+"update public.digital_book_inspection",
+"  set payload = payload - 'inspectionRaw'",
+"  where payload ? 'inspectionRaw';",
+"update public.digital_book_history",
+"  set payload = payload - 'uploadHistory' - 'performanceLog'",
+"      - 'commentHistory' - 'sendLog'",
+"  where payload ?| array['uploadHistory','performanceLog',",
+"      'commentHistory','sendLog'];",
+"-- Public check: without login, every table above must return 0",
+"-- rows, and INSERT/UPDATE/DELETE/signup must be blocked."
+].join("\n");
+/* Admin user create/delete Edge Function code, shown in Settings
+   > Advanced with deploy steps. The service_role key stays inside
+   Supabase only; this page sends only the Admin login token. */
+var EDGE_FUNCTION_CODE=[
+"// Digital Book Admin user create/delete (Supabase Edge Function)",
+"// Deploy: Supabase Dashboard > Edge Functions > Deploy a new",
+"// function > name: digital-book-admin-users > paste this code >",
+"// Deploy. Keep 'Verify JWT' ON. SUPABASE_URL, SUPABASE_ANON_KEY",
+"// and SUPABASE_SERVICE_ROLE_KEY are provided automatically inside",
+"// Edge Functions. Never put the service_role key in the HTML page",
+"// or GitHub. Keep public sign-ups OFF in Authentication settings.",
+"// CORS below is locked to the exact GitHub Pages origin",
+"// https://abdul-moaz.github.io, so user create/delete only works",
+"// from that site - not from other pages, previews or local files.",
+"import { createClient } from \"jsr:@supabase/supabase-js@2\";",
+"",
+"const cors = {",
+"  \"Access-Control-Allow-Origin\": \"https://abdul-moaz.github.io\",",
+"  \"Vary\": \"Origin\",",
+"  \"Access-Control-Allow-Headers\":",
+"    \"authorization, x-client-info, apikey, content-type\",",
+"  \"Access-Control-Allow-Methods\": \"POST, OPTIONS\",",
+"};",
+"function json(body, status) {",
+"  return new Response(JSON.stringify(body), {",
+"    status: status || 200,",
+"    headers: { ...cors, \"Content-Type\": \"application/json\" },",
+"  });",
+"}",
+"Deno.serve(async (req) => {",
+"  if (req.method === \"OPTIONS\") {",
+"    return new Response(\"ok\", { headers: cors });",
+"  }",
+"  if (req.method !== \"POST\") return json({ error: \"Method not allowed\" }, 405);",
+"  const url = Deno.env.get(\"SUPABASE_URL\");",
+"  const anonKey = Deno.env.get(\"SUPABASE_ANON_KEY\");",
+"  const serviceKey = Deno.env.get(\"SUPABASE_SERVICE_ROLE_KEY\");",
+"  if (!url || !anonKey || !serviceKey) {",
+"    return json({ error: \"Edge Function secrets are missing\" }, 500);",
+"  }",
+"  const authHeader = req.headers.get(\"Authorization\") || \"\";",
+"  if (!authHeader.startsWith(\"Bearer \")) {",
+"    return json({ error: \"Admin login required\" }, 401);",
+"  }",
+"  const callerClient = createClient(url, anonKey, {",
+"    global: { headers: { Authorization: authHeader } },",
+"  });",
+"  const { data: callerData, error: callerError } =",
+"    await callerClient.auth.getUser();",
+"  if (callerError || !callerData.user) {",
+"    return json({ error: \"Admin login required\" }, 401);",
+"  }",
+"  const admin = createClient(url, serviceKey);",
+"  const { data: profile, error: profileError } = await admin",
+"    .from(\"digital_book_profiles\")",
+"    .select(\"id, access_role\")",
+"    .eq(\"id\", callerData.user.id)",
+"    .maybeSingle();",
+"  if (profileError || !profile || profile.access_role !== \"full\") {",
+"    return json({ error: \"Only Admin can create or delete users\" }, 403);",
+"  }",
+"  let body;",
+"  try { body = await req.json(); } catch {",
+"    return json({ error: \"Invalid request\" }, 400);",
+"  }",
+"  if (!body || typeof body !== \"object\" || Array.isArray(body)) {",
+"    return json({ error: \"Invalid request\" }, 400);",
+"  }",
+"  if (body.action === \"create\") {",
+"    const username = String(body.username || \"\").trim().toLowerCase();",
+"    const password = String(body.password || \"\");",
+"    const displayName = String(body.displayName || \"\").trim();",
+"    const roleTitle = String(body.roleTitle || \"Worker\").trim();",
+"    const accessRole = body.accessRole === \"full\" ? \"full\" : \"worker\";",
+"    if (!/^[a-z0-9._-]{3,40}$/.test(username)) {",
+"      return json({ error: \"Username must have letters, numbers, dot, dash and underscore only\" }, 400);",
+"    }",
+"    if (password.length < 10 || password.length > 128) {",
+"      return json({ error: \"Password must be at least 10 characters\" }, 400);",
+"    }",
+"    if (!displayName || displayName.length > 80 ||",
+"        !roleTitle || roleTitle.length > 40) {",
+"      return json({ error: \"Name or Role is not valid\" }, 400);",
+"    }",
+"    // Synthetic login ID only, not a real mailbox: never rely on",
+"    // password-reset email to this domain (see Settings steps).",
+"    const email = username + \"@users.digital-book.app\";",
+"    const { data: created, error: createError } =",
+"      await admin.auth.admin.createUser({",
+"        email,",
+"        password,",
+"        email_confirm: true,",
+"        user_metadata: { username, display_name: displayName,",
+"          role_title: roleTitle, access_role: accessRole },",
+"      });",
+"    if (createError || !created.user) {",
+"      return json({ error: createError ? createError.message",
+"        : \"Supabase did not create the user\" }, 400);",
+"    }",
+"    const { error: insertError } = await admin",
+"      .from(\"digital_book_profiles\")",
+"      .insert({ id: created.user.id, username,",
+"        display_name: displayName, role_title: roleTitle,",
+"        access_role: accessRole });",
+"    if (insertError) {",
+"      await admin.auth.admin.deleteUser(created.user.id);",
+"      return json({ error: insertError.message }, 400);",
+"    }",
+"    return json({ ok: true, user: { id: created.user.id, username,",
+"      display_name: displayName, role_title: roleTitle,",
+"      access_role: accessRole } });",
+"  }",
+"  if (body.action === \"delete\") {",
+"    const id = String(body.id || \"\");",
+"    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {",
+"      return json({ error: \"User id is not valid\" }, 400);",
+"    }",
+"    if (id === callerData.user.id) {",
+"      return json({ error: \"Admin cannot delete his own account\" }, 400);",
+"    }",
+"    const { data: target } = await admin",
+"      .from(\"digital_book_profiles\")",
+"      .select(\"id, access_role\")",
+"      .eq(\"id\", id)",
+"      .maybeSingle();",
+"    if (target && target.access_role === \"full\") {",
+"      return json({ error: \"Admin account cannot be deleted here\" }, 403);",
+"    }",
+"    const { error: deleteError } =",
+"      await admin.auth.admin.deleteUser(id);",
+"    if (deleteError) return json({ error: deleteError.message }, 400);",
+"    await admin.from(\"digital_book_profiles\").delete().eq(\"id\", id);",
+"    return json({ ok: true });",
+"  }",
+"  return json({ error: \"Unknown action\" }, 400);",
+"});"
 ].join("\n");
 function supabaseConfig(){
   try{
@@ -2113,9 +2554,16 @@ function cleanSupabaseUrl(u){
 }
 function validateSupabaseConfig(url,key){
   if(!url) return "Please write the Supabase Project URL.";
-  if(!/^https:\/\//i.test(url) &&
-     !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url))
+  if(!/^https:\/\//i.test(url))
     return "Supabase Project URL must start with https://";
+  try{
+    /* Security: pinned to the Digital-Book project only, matching the
+       page CSP connect-src - no other project, no localhost. */
+    var host=new URL(url).hostname.toLowerCase();
+    if(host!=="htkgaqcybchgvobvylcs.supabase.co")
+      return "This page only connects to the Digital-Book project "+
+        "https://htkgaqcybchgvobvylcs.supabase.co";
+  }catch(e){ return "Supabase Project URL is not valid."; }
   if(!key || key.length<20)
     return "Please write the Supabase anon (publishable) key.";
   var parts=key.split(".");
@@ -2150,6 +2598,10 @@ function clearSupabaseConfig(){
   supabaseUsers=null; supabaseStatus=null;
 }
 function sbEmail(username){
+  /* Synthetic login ID only, not a real mailbox. Do not change this
+     domain for existing users or their logins break, and never rely
+     on password-reset email to it - Admin resets a forgotten
+     password in Supabase Dashboard > Authentication > Users. */
   return cellStr(username).toLowerCase()+"@users.digital-book.app";
 }
 function sbFetch(path,opts){
@@ -2160,9 +2612,16 @@ function sbFetch(path,opts){
     "Authorization":"Bearer "+(opts.token||c.anonKey),
     "Content-Type":"application/json"};
   if(opts.prefer) headers.Prefer=opts.prefer;
+  /* 20-second timeout: a hung connection must not freeze login/sync. */
+  var controller=(typeof AbortController!=="undefined")
+    ? new AbortController() : null;
+  var timer=controller? setTimeout(function(){ controller.abort(); },
+    opts.timeoutMs||20000) : null;
   return fetch(c.url+path,{method:opts.method||"GET",headers:headers,
+    signal:controller? controller.signal : undefined,
     body:opts.body? JSON.stringify(opts.body) : undefined})
   .then(function(res){
+    if(timer) clearTimeout(timer);
     return res.text().then(function(text){
       var data=null;
       try{ data=text? JSON.parse(text) : null; }catch(e){}
@@ -2174,6 +2633,12 @@ function sbFetch(path,opts){
       }
       return data;
     });
+  }).catch(function(err){
+    if(timer) clearTimeout(timer);
+    if(err && err.name==="AbortError")
+      throw new Error("Supabase connection timed out. "+
+        "Please check your internet and try again.");
+    throw err;
   });
 }
 function sbProfileById(id,token){
@@ -2181,32 +2646,86 @@ function sbProfileById(id,token){
     encodeURIComponent(id)+"&select=*",{token:token})
     .then(function(rows){ return (rows&&rows[0])||null; });
 }
-function sbCreateAuthUser(username,pw,displayName,roleTitle,accessRole,adminToken){
-  username=cellStr(username).toLowerCase();
-  return sbFetch("/auth/v1/signup",{method:"POST",body:{
-    email:sbEmail(username),password:pw,
-    data:{username:username,display_name:displayName,
-      role_title:roleTitle,access_role:accessRole}}})
-  .then(function(data){
-    var user=data&&(data.user||data), token=data&&data.access_token;
-    if(!user || !user.id)
-      throw new Error("Supabase did not create the user. Please check Authentication settings in Supabase.");
-    if(!token)
-      throw new Error("User was created in Supabase Auth, but 'Confirm email' is ON. "+
-        "Turn it OFF in Supabase Authentication settings, delete this user in Supabase, then create it again here.");
-    /* Profile row is inserted with the Admin token, so a person who
-       signs up alone cannot give himself a Worker/Admin role. Only the
-       first Admin bootstrap inserts with his own token. */
-    return sbFetch("/rest/v1/digital_book_profiles",{method:"POST",
-      token:adminToken||token,
-      prefer:"return=representation",
-      body:{id:user.id,username:username,display_name:displayName,
-        role_title:roleTitle,access_role:accessRole}})
-    .then(function(rows){
-      return (rows&&rows[0])||{id:user.id,username:username,
-        display_name:displayName,role_title:roleTitle,access_role:accessRole};
-    });
+/* Secure user create/delete: the Admin token goes to the Supabase
+   Edge Function (Settings > Advanced has its code + deploy steps).
+   The Edge Function checks the caller is Admin, then uses the
+   service_role key inside Supabase only to create/delete the Auth
+   user AND the profile row. Public signup is never used, so public
+   sign-ups must stay OFF. If the function is not deployed yet, the
+   page shows clear Supabase Dashboard steps instead of falling back
+   to unsafe public signup. */
+function sbAdminUserAction(action,payload){
+  if(!sbSessionActive() || !isFull())
+    return Promise.reject(new Error(
+      "Login with your Supabase Admin account first."));
+  var body={action:action};
+  Object.keys(payload||{}).forEach(function(k){ body[k]=payload[k]; });
+  return sbEnsureFreshToken().then(function(token){
+    return sbFetch("/functions/v1/digital-book-admin-users",
+      {method:"POST",token:token,body:body});
+  }).catch(function(err){
+    if(err && err.status===404){
+      var e=new Error("EDGE_NOT_DEPLOYED");
+      e.code="EDGE_NOT_DEPLOYED";
+      throw e;
+    }
+    throw err;
   });
+}
+function sbSqlText(v){
+  return "'"+cellStr(v).replace(/'/g,"''")+"'";
+}
+function sbProfileInsertSql(username,displayName,roleTitle,accessRole){
+  username=cellStr(username).toLowerCase();
+  return "insert into public.digital_book_profiles\n"+
+    "  (id, username, display_name, role_title, access_role)\n"+
+    "select id, "+sbSqlText(username)+", "+sbSqlText(displayName)+
+    ", "+sbSqlText(roleTitle)+", "+sbSqlText(accessRole)+"\n"+
+    "from auth.users\n"+
+    "where email = "+sbSqlText(sbEmail(username))+"\n"+
+    "on conflict (id) do update set\n"+
+    "  username = excluded.username,\n"+
+    "  display_name = excluded.display_name,\n"+
+    "  role_title = excluded.role_title,\n"+
+    "  access_role = excluded.access_role;";
+}
+function showDashboardUserSteps(title,intro,username,displayName,roleTitle,accessRole){
+  var sql=sbProfileInsertSql(username,displayName,roleTitle,accessRole);
+  showModal(title,
+    '<p style="line-height:1.65">'+intro+'</p>'+
+    '<ol class="sb-steps">'+
+    '<li>In Supabase, open <b>Authentication &gt; Users &gt; Add user</b>.</li>'+
+    '<li>Email: <b>'+esc(sbEmail(username))+'</b></li>'+
+    '<li>Password: the password you wrote here (at least '+
+      MIN_PASSWORD_LENGTH+' characters). Turn <b>Auto Confirm User</b> ON, then create.</li>'+
+    '<li>Open <b>SQL Editor</b>, paste this SQL and press <b>Run</b>:</li></ol>'+
+    '<textarea class="sb-sql" id="dashboard-user-sql" readonly>'+
+      esc(sql)+'</textarea>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
+    '<button class="btn btn-soft" type="button" id="dashboard-user-copy">Copy SQL</button>'+
+    '<button class="btn btn-primary" type="button" id="dashboard-user-ok">OK</button></div>'+
+    '<p class="note" style="margin-top:10px">Keep public sign-ups OFF. '+
+    'For one-click create/delete inside this page, deploy the Edge '+
+    'Function from Settings &gt; Advanced.</p>',true);
+  $("#dashboard-user-copy").addEventListener("click",function(){
+    copyText(sql,"SQL copied. Paste it in Supabase SQL Editor and press Run.");
+  });
+  $("#dashboard-user-ok").addEventListener("click",closeModal);
+}
+function showEdgeNotDeployedDelete(username){
+  showModal("Delete user in Supabase Dashboard",
+    '<p style="line-height:1.65">The secure Edge Function is not '+
+    'deployed yet, so this page will not delete only the profile '+
+    'row and leave the login behind.</p>'+
+    '<ol class="sb-steps">'+
+    '<li>In Supabase, open <b>Authentication &gt; Users</b>.</li>'+
+    '<li>Delete the user with email <b>'+esc(sbEmail(username))+'</b>.</li>'+
+    '<li>His Digital Book profile row deletes automatically with it.</li></ol>'+
+    '<p class="note">For one-click delete inside this page, deploy '+
+    'the Edge Function from Settings &gt; Advanced. Keep public '+
+    'sign-ups OFF.</p>'+
+    '<button class="btn btn-primary" type="button" id="edge-delete-ok">OK</button>');
+  $("#edge-delete-ok").addEventListener("click",closeModal);
 }
 function sbLogin(username,pw){
   return sbFetch("/auth/v1/token?grant_type=password",{method:"POST",
@@ -2229,7 +2748,7 @@ function sbTestConnection(){
     var tables=["digital_book_profiles","digital_book_inspection",
       "digital_book_master","digital_book_history",
       "digital_book_user_settings","digital_book_login_history",
-      "digital_book_update_requests"];
+      "digital_book_update_requests","digital_book_admin_data"];
     var missing=[], chain=Promise.resolve();
     tables.forEach(function(t){
       chain=chain.then(function(){
@@ -2237,6 +2756,8 @@ function sbTestConnection(){
            empty list for public users - that is the secure result. */
         return sbFetch("/rest/v1/"+t+"?select=id&limit=1")
         .catch(function(err){
+          /* anon access is revoked: 401/403 = table exists and locked. */
+          if(err.status===401 || err.status===403) return;
           if(err.status===404 ||
              (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")) ||
              new RegExp(t).test(err.message||"")) missing.push(t);
@@ -2307,6 +2828,12 @@ function validateSupabaseSession(){
    have no login, so Row Level Security gives them no records. */
 var SB_DATA_TABLES={inspection:"digital_book_inspection",
   master:"digital_book_master",history:"digital_book_history"};
+/* Admin-only sensitive data (WhatsApp numbers, raw report, history).
+   Workers have no RLS policy on this table. Until the one-time SQL
+   creates it, the page keeps the old payload shape so existing data
+   and login keep working; after the SQL, sensitive fields are
+   stripped from the Worker-readable tables on every save. */
+var SB_ADMIN_TABLE="digital_book_admin_data";
 var SB_SETTINGS_TABLE="digital_book_user_settings";
 var SB_PENDING_KEY="cms_sb_pending_push_v1";
 /* Auto-save status shown to the user (saving / saved / error, with
@@ -2358,6 +2885,7 @@ function sbLocalKindHasData(kind){
     (state.performanceLog||[]).length ||
     Object.keys(state.miAssignments||{}).length ||
     (state.sendLog||[]).length ||
+    (state.updateRequests||[]).length ||
     Object.keys(state.commentHistory||{}).length);
 }
 function sbLocalKindAt(kind){
@@ -2377,6 +2905,7 @@ function sbRemoteKindHasData(kind,row){
     (pay.performanceLog||[]).length ||
     Object.keys(pay.miAssignments||{}).length ||
     (pay.sendLog||[]).length ||
+    (pay.updateRequests||[]).length ||
     Object.keys(pay.commentHistory||{}).length);
 }
 function sbCanWriteData(){ return sbSessionActive() && isFull(); }
@@ -2440,12 +2969,34 @@ function masterWithoutLoose(){
   });
   return out;
 }
-function sbPayload(kind){
-  if(kind==="inspection") return {comments:state.comments,
-    inspectionMeta:state.inspectionMeta,lastComparison:state.lastComparison,
-    inspectionRaw:state.inspectionRaw};
-  if(kind==="master") return {master:masterWithoutLoose(),
-    masterMeta:state.masterMeta};
+function sbAdminPayload(){
+  return {whatsapp:(state.master && state.master.whatsapp)||{},
+    whatsappCount:(state.master && state.master.whatsappCount)||
+      Object.keys((state.master && state.master.whatsapp)||{}).length,
+    inspectionRaw:state.inspectionRaw,
+    uploadHistory:state.uploadHistory.slice(0,60),
+    performanceLog:(state.performanceLog||[]).slice(-400),
+    commentHistory:state.commentHistory,
+    sendLog:(state.sendLog||[]).slice(-200)};
+}
+function sbPayload(kind,split){
+  if(kind==="inspection"){
+    var insp={comments:state.comments,
+      inspectionMeta:state.inspectionMeta,
+      lastComparison:state.lastComparison};
+    if(!split) insp.inspectionRaw=state.inspectionRaw;
+    return insp;
+  }
+  if(kind==="master"){
+    var master=masterWithoutLoose();
+    if(split && master){
+      master=Object.assign({},master);
+      master.whatsapp={}; master.whatsappCount=0;
+    }
+    return {master:master,masterMeta:state.masterMeta};
+  }
+  if(split) return {miAssignments:state.miAssignments||{},
+    updateRequests:(state.updateRequests||[]).slice(0,60)};
   return {uploadHistory:state.uploadHistory.slice(0,60),
     performanceLog:(state.performanceLog||[]).slice(-400),
     commentHistory:state.commentHistory,
@@ -2488,18 +3039,35 @@ function sbPushData(kinds,label,opts){
     msg:"Saving "+label+" to Supabase automatically..."};
   sbSetKindState(kinds,"saving","Saving to Supabase automatically...",Date.now());
   return sbEnsureFreshToken().then(function(token){
-    var chain=Promise.resolve();
-    kinds.forEach(function(kind){
-      chain=chain.then(function(){
-        return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+"?on_conflict=id",
-          {method:"POST",token:token,
-           prefer:"resolution=merge-duplicates,return=minimal",
-           body:{id:1,payload:sbPayload(kind),
-             updated_by:currentUser.username,
-             updated_at:new Date().toISOString()}});
+    /* Sensitive fields go to the Admin-only table first. Only after
+       that save succeeds are they stripped from the Worker-readable
+       tables, so numbers/history can never be lost by the split.
+       If the table is not created yet (SQL not run), the old payload
+       shape is kept and existing data/login keep working. */
+    return sbFetch("/rest/v1/"+SB_ADMIN_TABLE+"?on_conflict=id",
+      {method:"POST",token:token,
+       prefer:"resolution=merge-duplicates,return=minimal",
+       body:{id:1,payload:sbAdminPayload(),
+         updated_by:currentUser.username,
+         updated_at:new Date().toISOString()}})
+    .then(function(){ return true; })
+    .catch(function(err){
+      if(sbTableMissing(err,SB_ADMIN_TABLE)) return false;
+      throw err;
+    }).then(function(split){
+      var chain=Promise.resolve();
+      kinds.forEach(function(kind){
+        chain=chain.then(function(){
+          return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+"?on_conflict=id",
+            {method:"POST",token:token,
+             prefer:"resolution=merge-duplicates,return=minimal",
+             body:{id:1,payload:sbPayload(kind,split),
+               updated_by:currentUser.username,
+               updated_at:new Date().toISOString()}});
+        });
       });
+      return chain;
     });
-    return chain;
   }).then(function(){
     var at=Date.now();
     kinds.forEach(function(k){ sbRemoteAt[k]=at+5000; });
@@ -2560,6 +3128,20 @@ function sbPullData(opts){
         return sbFetch("/rest/v1/"+SB_DATA_TABLES[kind]+
           "?id=eq.1&select=payload,updated_at",{token:token})
         .then(function(r){ rows[kind]=(r && r[0]) || null; });
+      });
+    });
+    chain=chain.then(function(){
+      return sbFetch("/rest/v1/"+SB_ADMIN_TABLE+
+        "?id=eq.1&select=payload,updated_at",{token:token})
+      .then(function(r){ rows.admin=(r && r[0]) || null; })
+      .catch(function(err){
+        rows.admin=null;
+        /* Table not created yet: old payload shape still works.
+           For a Worker, RLS simply returns no row. Any other Admin
+           load error must stop the pull, so a later save cannot
+           overwrite sensitive data that failed to load. */
+        if(sbTableMissing(err,SB_ADMIN_TABLE)) return;
+        if(isFull()) throw err;
       });
     });
     return chain;
@@ -2628,20 +3210,50 @@ function sbPullData(opts){
         sbRemoteAt[kind]=Date.parse(rows[kind].updated_at)||0;
     });
     var insp=rows.inspection && rows.inspection.payload;
+    var adm=rows.admin && rows.admin.payload;
+    function admOr(key,legacy,fallback){
+      if(adm && Object.prototype.hasOwnProperty.call(adm,key))
+        return adm[key]==null? fallback : adm[key];
+      return legacy==null? fallback : legacy;
+    }
     state.comments=insp? (insp.comments||[]) : [];
     state.inspectionMeta=insp? (insp.inspectionMeta||null) : null;
     state.lastComparison=insp? (insp.lastComparison||null) : null;
-    state.inspectionRaw=insp? (insp.inspectionRaw||null) : null;
+    state.inspectionRaw=admOr("inspectionRaw",
+      insp? insp.inspectionRaw : null,null);
     var mast=rows.master && rows.master.payload;
     state.master=mast? (mast.master||null) : null;
     state.masterMeta=mast? (mast.masterMeta||null) : null;
+    if(state.master){
+      if(adm && adm.whatsapp){
+        state.master.whatsapp=adm.whatsapp;
+        state.master.whatsappCount=adm.whatsappCount||
+          Object.keys(adm.whatsapp).length;
+      }
+      if(!state.master.whatsapp) state.master.whatsapp={};
+    }
     var hist=rows.history && rows.history.payload;
-    state.uploadHistory=hist? (hist.uploadHistory||[]) : [];
-    state.performanceLog=hist? (hist.performanceLog||[]) : [];
-    state.commentHistory=hist? (hist.commentHistory||{}) : {};
+    state.uploadHistory=admOr("uploadHistory",
+      hist? hist.uploadHistory : null,[]);
+    state.performanceLog=admOr("performanceLog",
+      hist? hist.performanceLog : null,[]);
+    state.commentHistory=admOr("commentHistory",
+      hist? hist.commentHistory : null,{});
     state.miAssignments=hist? (hist.miAssignments||{}) : {};
-    state.sendLog=hist? (hist.sendLog||[]) : [];
+    state.sendLog=admOr("sendLog",hist? hist.sendLog : null,[]);
     state.updateRequests=hist? (hist.updateRequests||[]) : [];
+    if(isWorker()){
+      /* Defence in depth before the SQL split is run: a Worker
+         session never keeps WhatsApp numbers or Admin history in
+         memory or in this device cache. MI assignments stay, so
+         leadman counts do not change. */
+      if(state.master){
+        state.master.whatsapp={}; state.master.whatsappCount=0;
+      }
+      state.inspectionRaw=null;
+      state.uploadHistory=[]; state.performanceLog=[];
+      state.commentHistory={}; state.sendLog=[];
+    }
     fixStoredMasterLocations();
     if(state.comments.length) reclassifyAll();
     ["inspection","master"].forEach(function(kind){
@@ -2999,7 +3611,7 @@ function sbSettingsPayload(){
     smartColumns:smartColumns? smartColumns.slice() : null,
     smartViewFields:smartViewFields? smartViewFields.slice() : null};
 }
-function sbSettingsStatusText(){
+function sbSettingsStatusText(forHtml){
   var st=sbSettingsState;
   if(st.mode==="saving") return "Your settings: saving to Supabase automatically...";
   if(st.mode==="saved")
@@ -3010,7 +3622,8 @@ function sbSettingsStatusText(){
       "run the SQL setup in Advanced Supabase settings below, then "+
       "settings will auto-save to Supabase.";
   if(st.mode==="error")
-    return "Your settings: could not save to Supabase ("+esc(st.msg)+
+    return "Your settings: could not save to Supabase ("+
+      (forHtml===false? st.msg : esc(st.msg))+
       ") - "+sbWhen(st.at)+". Saved on this device; they will try "+
       "again on your next change or login.";
   if(sbSessionActive())
@@ -3020,7 +3633,7 @@ function sbSettingsStatusText(){
 }
 function sbUpdateSettingsStatusEl(){
   var el=document.getElementById("sb-settings-status");
-  if(el) el.textContent=sbSettingsStatusText().replace(/<[^>]*>/g,"");
+  if(el) el.textContent=sbSettingsStatusText(false);
 }
 function sbSettingsTableMissing(err){
   return err && (err.status===404 ||
@@ -3141,27 +3754,137 @@ function sbLoadUserSettings(){
   });
 }
 /* Public check: ask Supabase WITHOUT login (anon key only), exactly
-   like a public person. Secure result = 0 records from every table. */
+   like a public person. Secure result = SELECT returns 0 records,
+   INSERT/UPDATE/DELETE are blocked, and public signup is rejected.
+   Write tests are harmless by design: inserts use ids that break a
+   foreign-key/check rule if they ever reached the table (so no test
+   row can be created), and update/delete target ids that do not
+   exist. A constraint error therefore proves RLS/revoke did NOT
+   block the attempt, while 401/403 proves it did. The signup test
+   uses a 1-character password, so no account can be created: a
+   weak-password reply proves signup is still ON, a signups-disabled
+   reply proves it is OFF. */
 function sbPublicCheck(){
-  var tables=["digital_book_profiles",SB_DATA_TABLES.inspection,
-    SB_DATA_TABLES.master,SB_DATA_TABLES.history,SB_SETTINGS_TABLE,
-    "digital_book_login_history","digital_book_update_requests"];
+  var fakeUuid="00000000-0000-4000-8000-000000000001";
+  var nowIso=new Date().toISOString();
+  var tables=[
+    {table:"digital_book_profiles",idCol:"id",idVal:fakeUuid,
+     insertBody:{id:fakeUuid,username:"public-check-do-not-use",
+       display_name:"Public Check",role_title:"Worker",
+       access_role:"worker"},
+     patchBody:{display_name:"Public Check"}},
+    {table:SB_DATA_TABLES.inspection,idCol:"id",idVal:"999999",
+     insertBody:{id:999999,payload:{}},
+     patchBody:{updated_by:"public-check"}},
+    {table:SB_DATA_TABLES.master,idCol:"id",idVal:"999999",
+     insertBody:{id:999999,payload:{}},
+     patchBody:{updated_by:"public-check"}},
+    {table:SB_DATA_TABLES.history,idCol:"id",idVal:"999999",
+     insertBody:{id:999999,payload:{}},
+     patchBody:{updated_by:"public-check"}},
+    {table:SB_SETTINGS_TABLE,idCol:"user_id",idVal:fakeUuid,
+     insertBody:{user_id:fakeUuid,payload:{}},
+     patchBody:{payload:{}}},
+    {table:"digital_book_login_history",idCol:"id",idVal:"999999999",
+     insertBody:{user_id:fakeUuid,username:"public-check",
+       display_name:"Public Check",role_title:"Worker"},
+     patchBody:{last_seen_at:nowIso}},
+    {table:"digital_book_update_requests",idCol:"id",idVal:"999999999",
+     insertBody:{user_id:fakeUuid,username:"public-check",
+       display_name:"Public Check"},
+     patchBody:{status:"pending"}},
+    {table:SB_ADMIN_TABLE,idCol:"id",idVal:"999999",
+     insertBody:{id:999999,payload:{}},
+     patchBody:{updated_by:"public-check"}}
+  ];
+  function classifyInsert(err){
+    if(sbTableMissing(err,"")) return "missing";
+    var code=err.data && err.data.code;
+    if(err.status===401 || err.status===403 || code==="42501")
+      return "blocked";
+    if(code==="23503" || code==="23505" || code==="23514" ||
+       code==="23502" || err.status===409)
+      return "reached";
+    return "unknown";
+  }
+  function classifyWrite(rows){
+    return (rows && rows.length)? "exposed" : "no-rows";
+  }
+  function classifyWriteError(err){
+    if(sbTableMissing(err,"")) return "missing";
+    var code=err.data && err.data.code;
+    if(err.status===401 || err.status===403 || code==="42501")
+      return "blocked";
+    return "unknown";
+  }
   var results=[], chain=Promise.resolve();
   tables.forEach(function(t){
+    var result={table:t.table,rows:0,locked:false,missing:false,
+      insert:"unknown",update:"unknown",del:"unknown"};
+    results.push(result);
     chain=chain.then(function(){
-      return sbFetch("/rest/v1/"+t+"?select=*&limit=5")
-      .then(function(rows){
-        results.push({table:t,rows:(rows||[]).length});
-      })
+      return sbFetch("/rest/v1/"+t.table+"?select=*&limit=5")
+      .then(function(rows){ result.rows=(rows||[]).length; })
       .catch(function(err){
-        var missing=err.status===404 ||
-          (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205"));
-        results.push({table:t,rows:0,locked:!missing,missing:!!missing,
-          status:err.status||0});
+        result.missing=sbTableMissing(err,t.table);
+        result.locked=!result.missing;
+        result.status=err.status||0;
       });
+    }).then(function(){
+      return sbFetch("/rest/v1/"+t.table,{method:"POST",
+        prefer:"return=representation",body:t.insertBody})
+      .then(function(rows){
+        result.insert=(rows && rows.length)? "exposed" : "reached";
+      })
+      .catch(function(err){ result.insert=classifyInsert(err); });
+    }).then(function(){
+      return sbFetch("/rest/v1/"+t.table+"?"+t.idCol+"=eq."+
+        encodeURIComponent(t.idVal),
+        {method:"PATCH",prefer:"return=representation",
+         body:t.patchBody})
+      .then(function(rows){ result.update=classifyWrite(rows); })
+      .catch(function(err){ result.update=classifyWriteError(err); });
+    }).then(function(){
+      return sbFetch("/rest/v1/"+t.table+"?"+t.idCol+"=eq."+
+        encodeURIComponent(t.idVal),
+        {method:"DELETE",prefer:"return=representation"})
+      .then(function(rows){ result.del=classifyWrite(rows); })
+      .catch(function(err){ result.del=classifyWriteError(err); });
     });
   });
-  return chain.then(function(){ return results; });
+  var signup={status:"unknown",msg:""};
+  chain=chain.then(function(){
+    return sbFetch("/auth/v1/signup",{method:"POST",body:{
+      email:"public-check-do-not-use@users.digital-book.app",
+      password:"x",data:{public_check:true}}})
+    .then(function(){
+      signup={status:"exposed",
+        msg:"Signup was accepted. Turn OFF public sign-ups and "+
+          "delete public-check-do-not-use in Authentication > Users."};
+    })
+    .catch(function(err){
+      var msg=String(err.message||"");
+      if(/signups?[^.]*?(not allowed|disabled)|signup[^.]*?disabled/i.test(msg) ||
+         /not allowed/i.test(msg) && err.status===422)
+        signup={status:"blocked",msg:"Public signup is OFF."};
+      else if(/password/i.test(msg))
+        signup={status:"open",
+          msg:"Public signup looks ON (only the weak test password "+
+            "was rejected, no account was created). Turn OFF "+
+            "'Allow new users to sign up' in Authentication."};
+      else if(err.status===429)
+        signup={status:"unknown",
+          msg:"Signup test was rate-limited. Confirm in Supabase "+
+            "Authentication that public sign-ups are OFF."};
+      else
+        signup={status:"unknown",
+          msg:"Signup test reply was unclear ("+msg+"). Confirm in "+
+            "Supabase Authentication that public sign-ups are OFF."};
+    });
+  });
+  return chain.then(function(){
+    return {tables:results,signup:signup};
+  });
 }
 /* Clear auto-save status banner (Dashboard + Upload Files). */
 function dataModeBannerHtml(forDashboard){
@@ -3249,15 +3972,18 @@ function supabaseSettingsHtml(sHead){
         '<ul class="sb-simple-list">'+
         '<li>Users and Roles - in Supabase</li>'+
         '<li>Inspection Report data - auto-saves on upload</li>'+
-        '<li>Master File data, with WhatsApp details - auto-saves on upload</li>'+
-        '<li>History and Performance - in Supabase</li>'+
+        '<li>Master File data - auto-saves on upload; WhatsApp numbers stay in the Admin-only table</li>'+
+        '<li>History and Performance - Admin-only table in Supabase</li>'+
         '<li>User login history, online users and update requests - in Supabase</li>'+
         '<li>Your settings - auto-save to Supabase, auto-load on login</li>'+
         '</ul>'+
         '<p class="note">Row Level Security is ON for every table: only '+
-        'logged-in users can see data, only the Admin can write the '+
-        'data tables, and each user can read/write only his own '+
-        'settings. Public people see nothing.</p>'+
+        'logged-in users can see report data, only the Admin can write '+
+        'the data tables, WhatsApp numbers and history are Admin-only '+
+        '(a Worker login cannot read them through the API), and each '+
+        'user can read/write only his own settings. Public people see '+
+        'nothing. Keep public sign-ups OFF: users are created/deleted '+
+        'only by the Admin Edge Function (Advanced below).</p>'+
         '<p class="note" id="sb-data-status">'+
         (sbDataState.msg
           ? esc(sbDataState.msg)+' ('+sbWhen(sbDataState.at)+')'
@@ -3265,7 +3991,7 @@ function supabaseSettingsHtml(sHead){
         (sbPending()? ' Data on this device is waiting to auto-save.' : '')+
         '</p>'+
         '<p class="note" id="sb-settings-status">'+
-        sbSettingsStatusText()+'</p>'+
+        sbSettingsStatusText(true)+'</p>'+
         '<div class="sb-actions">'+
         '<button class="btn btn-primary" type="button" id="sb-public-check">'+
         icon("shield",16)+' Check Public Access</button>'+
@@ -3279,14 +4005,17 @@ function supabaseSettingsHtml(sHead){
       '<p><b>One-time: create your Supabase Admin account</b><br>'+
       '<span class="note">Username: <b>'+esc(currentUser.username)+'</b> \u00b7 Name: <b>'+
       esc(displayNameOf(currentUser))+'</b> \u00b7 Role: <b>'+esc(roleTitleOf(currentUser))+
-      '</b>. Write the password for Supabase login (at least 6 characters). '+
-      'You can keep the same password. After this, logout and login with '+
-      'it - your data and settings will auto-save and auto-load.</span></p>'+
+      '</b>. For security, the first Admin is created in the Supabase '+
+      'Dashboard (public sign-ups stay OFF; there is no first-admin '+
+      'bootstrap). Write the password you will use there (at least '+
+      MIN_PASSWORD_LENGTH+' characters), press the button, and follow '+
+      'the exact steps. After this, logout and login with it - your '+
+      'data and settings will auto-save and auto-load.</span></p>'+
       '<div class="field"><label for="sb-admin-pass">Supabase password</label>'+
-      '<input id="sb-admin-pass" type="password" autocomplete="new-password" required></div>'+
+      '<input id="sb-admin-pass" type="password" autocomplete="new-password" minlength="'+MIN_PASSWORD_LENGTH+'" required></div>'+
       '<div class="field"><label for="sb-admin-pass2">Write password again</label>'+
-      '<input id="sb-admin-pass2" type="password" autocomplete="new-password" required></div>'+
-      '<button class="btn btn-green" type="submit">Create My Supabase Admin Account</button></form>';
+      '<input id="sb-admin-pass2" type="password" autocomplete="new-password" minlength="'+MIN_PASSWORD_LENGTH+'" required></div>'+
+      '<button class="btn btn-green" type="submit">Show Secure Admin Setup Steps</button></form>';
   }
   if(cfg && currentUser && currentUser.source==="supabase"){
     html+='<p class="note" style="margin-top:12px">You are logged in with your <b>Supabase Admin account</b>. '+
@@ -3296,11 +4025,20 @@ function supabaseSettingsHtml(sHead){
   html+='<details class="sb-advanced"><summary>Advanced Supabase settings</summary>'+
     '<p class="note" style="margin-top:10px">Normal use does not need '+
     'anything here. The Digital-Book Project URL and anon (publishable) '+
-    'key are already built in. Never use the service_role key here.</p>'+
+    'key are already built in, and this page security policy only '+
+    'allows connection to that exact project '+
+    '(htkgaqcybchgvobvylcs.supabase.co). Never use the service_role '+
+    'key here.</p>'+
     '<ol class="sb-steps">'+
-      '<li>One-time setup only: in Supabase, open your project, go to <b>SQL Editor</b>, paste the SQL setup below, and press <b>Run</b>. Running it again is safe, and it is also how the settings table is added.</li>'+
-      '<li>In <b>Authentication</b> settings, turn <b>OFF</b> "Confirm email".</li>'+
-      '<li>Press <b>Save and Test Connection</b>, create your Supabase Admin account above, then logout and login with it.</li>'+
+      '<li>Order: upload this new HTML first, login as Admin, then run the SQL below, then deploy the Edge Function below.</li>'+
+      '<li>One-time setup only: in Supabase, open your project, go to <b>SQL Editor</b>, paste the SQL setup below, and press <b>Run</b>. Running it again is safe. It also moves WhatsApp numbers and history into the Admin-only table.</li>'+
+      '<li>Deploy the <b>Edge Function</b> below (name: <b>digital-book-admin-users</b>, keep Verify JWT ON). It is the only way users are created/deleted; the service_role key stays inside Supabase and must never be put in this page or GitHub.</li>'+
+      '<li>In <b>Authentication &gt; Sign In / Providers</b>, turn <b>OFF</b> public sign-ups ("Allow new users to sign up" = OFF), so outsiders cannot register with the anon key in this page.</li>'+
+      '<li>In <b>Authentication &gt; Sign In / Providers &gt; Email</b>, turn <b>OFF</b> "Confirm email". Username logins use a synthetic email (username@users.digital-book.app) as a login ID only - it is <b>not a real mailbox</b>, so never rely on confirm-email or password-reset emails to that domain, and do not change the domain for existing users or their logins break. If a user forgets his password, Admin resets it in <b>Supabase Dashboard &gt; Authentication &gt; Users</b> (or delete + recreate the user). For any new setup, only use a synthetic domain you own yourself.</li>'+
+      '<li>In <b>Authentication &gt; Passwords / Security</b>, set minimum password length <b>10-12</b> and turn ON <b>Leaked Password Protection</b> if your plan has it. Turn ON <b>MFA (2FA)</b> for your own <b>Supabase Dashboard account</b> login (supabase.com) - that protects the project settings. This page does not ask an MFA code yet, so do <b>not</b> add an aal2 RLS rule or enforce MFA for app users until the page supports MFA, or Admin/worker logins will break.</li>'+
+      '<li>In <b>Authentication &gt; URL Configuration</b>, set Site URL and Redirect URLs to your exact HTTPS page address only, no wildcards.</li>'+
+      '<li>Confirm <b>Row Level Security (RLS) is ON</b> for every digital_book_* table, and that your Admin row in digital_book_profiles has access_role = full (there is no first-admin bootstrap).</li>'+
+      '<li>Press <b>Check Public Access</b> above: without login, SELECT must return <b>0 rows</b> and INSERT / UPDATE / DELETE / public signup must all be <b>blocked</b>.</li>'+
       '<li>After that everything is automatic: upload Excel = auto-save, login = auto-load, on every device.</li>'+
     '</ol>'+
     '<form id="sb-settings-form">'+
@@ -3315,9 +4053,14 @@ function supabaseSettingsHtml(sHead){
         ? '<button class="btn btn-soft" type="button" id="sb-refresh-users">Refresh Supabase Users</button>' : "")+
       '</div></form>'+
     '<details class="sb-connect"><summary>SQL setup for Supabase (one time)</summary>'+
-      '<p class="note">Copy this SQL and run it in Supabase SQL Editor. It creates the user table, the secure data tables and the settings table, all with Row Level Security. Running it again is safe.</p>'+
+      '<p class="note">Copy this SQL and run it in Supabase SQL Editor. It creates the user table, the secure data tables, the settings table and the Admin-only WhatsApp/history table, all with Row Level Security, and migrates sensitive fields out of Worker-readable tables. Running it again is safe.</p>'+
       '<textarea class="sb-sql" id="sb-sql" readonly>'+esc(SUPABASE_SQL)+'</textarea>'+
       '<div class="sb-actions"><button class="btn btn-soft" type="button" id="sb-copy-sql">Copy SQL Setup</button></div>'+
+    '</details>'+
+    '<details class="sb-connect"><summary>Edge Function for Admin user create/delete (one time)</summary>'+
+      '<p class="note">In Supabase, open <b>Edge Functions &gt; Deploy a new function</b>, name it <b>digital-book-admin-users</b>, paste this code and press <b>Deploy</b>. Keep <b>Verify JWT</b> ON. CORS in the code is locked to the exact GitHub Pages origin <b>https://abdul-moaz.github.io</b>, so create/delete only works from that site. The function checks the caller is Admin, then creates/deletes both the Auth user and the profile row. The service_role key is provided automatically inside Supabase only - never put it in this page or GitHub. Keep public sign-ups OFF. If this function is not deployed, Add New User / Delete will show Supabase Dashboard steps instead.</p>'+
+      '<textarea class="sb-sql" id="sb-edge-code" readonly>'+esc(EDGE_FUNCTION_CODE)+'</textarea>'+
+      '<div class="sb-actions"><button class="btn btn-soft" type="button" id="sb-copy-edge">Copy Edge Function Code</button></div>'+
     '</details></details>';
   return html+'</div>';
 }
@@ -3430,12 +4173,36 @@ async function rowsToObjectsChunked(rows, header, label){
 async function readWorkbook(file){
   if(!window.XLSX) throw new Error(
     "The Excel reader could not load. Please check your internet connection and reload this page, then upload again.");
+  if(!file || !/\.(xlsx|xls|csv)$/i.test(file.name||""))
+    throw new Error("Please upload an Excel file (.xlsx, .xls or .csv). Your old data is safe.");
+  if(file.size>MAX_EXCEL_FILE_BYTES)
+    throw new Error("This Excel file is too large ("+
+      Math.round(file.size/1024/1024)+" MB). Maximum is "+
+      Math.round(MAX_EXCEL_FILE_BYTES/1024/1024)+
+      " MB. Please upload the correct report file. Your old data is safe.");
   var buf=await file.arrayBuffer();
   await yieldToUi(); // let the processing status paint before parsing
-  return XLSX.read(new Uint8Array(buf),{type:"array",cellDates:true});
+  var wb=XLSX.read(new Uint8Array(buf),{type:"array",cellDates:true});
+  if((wb.SheetNames||[]).length>MAX_WORKBOOK_SHEETS)
+    throw new Error("This Excel file has too many sheets ("+
+      wb.SheetNames.length+"). Maximum is "+MAX_WORKBOOK_SHEETS+
+      ". Please upload the correct report file. Your old data is safe.");
+  return wb;
 }
 function sheetRows(wb,name){
   var ws=wb.Sheets[name]; if(!ws) return [];
+  var ref=ws["!ref"];
+  if(ref && XLSX.utils.decode_range){
+    var range=XLSX.utils.decode_range(ref);
+    var rowCount=range.e.r-range.s.r+1;
+    var colCount=range.e.c-range.s.c+1;
+    if(rowCount>MAX_SHEET_ROWS || colCount>MAX_SHEET_COLS)
+      throw new Error("Sheet '"+name+"' is too large ("+
+        rowCount.toLocaleString()+" rows, "+colCount+
+        " columns). Maximum is "+MAX_SHEET_ROWS.toLocaleString()+
+        " rows and "+MAX_SHEET_COLS+
+        " columns. Your old data is safe.");
+  }
   return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""});
 }
 function findSheet(wb, keywords){
@@ -4125,7 +4892,13 @@ function downloadFile(name, content, type){
   document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
 }
-function csvEscape(v){ v=cellStr(v); return /[",\n]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v; }
+function csvEscape(v){
+  v=cellStr(v);
+  /* Formula-injection guard: a cell starting (after spaces) with
+     = + - @ tab or CR must open as text in Excel, never as a formula. */
+  if(/^\s*[=+\-@\t\r]/.test(v)) v="'"+v;
+  return /[",\n\r]/.test(v)? '"'+v.replace(/"/g,'""')+'"' : v;
+}
 
 function commentExportData(list){
   var head=["Comment ID","Panel Number","Section","Inspection","Inspector Name",
@@ -5426,12 +6199,12 @@ function openLeadmanCompleteReport(rep){
   /* Same modal as a clicked leadman bar, for a leadman with more
      than one comment type. Worker still gets only two options. */
   var group={name:rep.leadman,total:rep.comments.length,comments:rep.comments};
-  var number=state.master? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
+  var number=(state.master && state.master.whatsapp)? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
   var waNumber=cellStr(number).replace(/\D/g,"");
-  var waHtml=(waNumber
+  var waHtml=(!isWorker() && waNumber
     ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(rep.leadman)+'" href="https://wa.me/'+waNumber+
       '?text='+encodeURIComponent(whatsappText(group))+
-      '" target="_blank" rel="noopener">Send to WhatsApp</a>'
+      '" target="_blank" rel="noopener noreferrer">Send to WhatsApp</a>'
     : '<button class="btn btn-whatsapp btn-sm" id="rep-wa-missing">Send to WhatsApp</button>');
   showModal(rep.title+" Report",
     '<div class="share-row"><span class="share-title">Share Report</span>'+
@@ -5440,8 +6213,10 @@ function openLeadmanCompleteReport(rep){
   $("#rep-share-img").addEventListener("click",function(){ shareClickedPicture(rep); });
   var waMissing=$("#rep-wa-missing");
   if(waMissing) waMissing.addEventListener("click",function(){
-    toast("WhatsApp number for "+rep.leadman+
-      " is not in the Master File. Please add it in WhatsApp Details and upload the Master File again.");
+    toast(isWorker()
+      ? "WhatsApp numbers are Admin-only for security. Please use Share Picture."
+      : "WhatsApp number for "+rep.leadman+
+        " is not in the Master File. Please add it in WhatsApp Details and upload the Master File again.");
   });
 }
 function openBarReport(key){
@@ -5453,12 +6228,12 @@ function openBarReport(key){
   var waHtml="";
   if(rep.leadman){
     var group={name:rep.leadman,total:rep.comments.length,comments:rep.comments};
-    var number=state.master? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
+    var number=(state.master && state.master.whatsapp)? state.master.whatsapp[rep.leadman.toLowerCase()] : "";
     var waNumber=cellStr(number).replace(/\D/g,"");
-    waHtml=(waNumber
+    waHtml=(!isWorker() && waNumber
       ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(rep.leadman)+'" href="https://wa.me/'+waNumber+
         '?text='+encodeURIComponent(whatsappText(group))+
-        '" target="_blank" rel="noopener">Send to WhatsApp</a>'
+        '" target="_blank" rel="noopener noreferrer">Send to WhatsApp</a>'
       : '<button class="btn btn-whatsapp btn-sm" id="rep-wa-missing">Send to WhatsApp</button>')+
       (isWorker()? ""
         : '<button class="btn btn-primary btn-sm" id="rep-wa-copy">'+
@@ -5497,8 +6272,10 @@ function openBarReport(key){
       comments:rep.comments})); });
   var waMissing=$("#rep-wa-missing");
   if(waMissing) waMissing.addEventListener("click",function(){
-    toast("WhatsApp number for "+rep.leadman+
-      " is not in the Master File. Please add it in WhatsApp Details and upload the Master File again.");
+    toast(isWorker()
+      ? "WhatsApp numbers are Admin-only for security. Please use Share Picture."
+      : "WhatsApp number for "+rep.leadman+
+        " is not in the Master File. Please add it in WhatsApp Details and upload the Master File again.");
   });
 }
 
@@ -5598,7 +6375,9 @@ function renderAuth(){
       '<input id="auth-user" autocomplete="username" required></div>'+
       '<div class="field"><label for="auth-pass">Password</label>'+
       '<input id="auth-pass" type="password" autocomplete="'+
-        (setup?"new-password":"current-password")+'" required></div>'+
+        (setup?"new-password":"current-password")+'"'+
+        (setup? ' minlength="'+MIN_PASSWORD_LENGTH+'"' : "")+' required>'+
+      (setup? '<span class="note">At least '+MIN_PASSWORD_LENGTH+' characters.</span>' : "")+'</div>'+
       (setup
         ? '<div class="field"><label for="auth-pass2">Write password again</label>'+
           '<input id="auth-pass2" type="password" autocomplete="new-password" required></div>'
@@ -5621,7 +6400,7 @@ function renderAuth(){
       if(username.length<3){ authError("Username must be at least 3 characters."); return; }
       if(/^(moaz|moiz)$/i.test(username)){
         authError("Please choose a different username."); return; }
-      if(pw.length<4){ authError("Password must be at least 4 characters."); return; }
+      if(pw.length<MIN_PASSWORD_LENGTH){ authError("Password must be at least "+MIN_PASSWORD_LENGTH+" characters."); return; }
       if(pw!==$("#auth-pass2").value){
         authError("Both passwords are not the same."); return; }
       busy(true,"Creating account...");
@@ -5632,7 +6411,8 @@ function renderAuth(){
         startSession(username,"full",cred.displayName,cred.roleTitle,{source:"local"});
         state.tab="dashboard"; render();
         toast("Account created. Welcome to Digital Book.");
-      });
+      }).catch(function(err){ busy(false,"Create account and open");
+        authError(err.message||"Could not create the account securely."); });
       return;
     }
     function localLogin(allowWorker){
@@ -5648,6 +6428,7 @@ function renderAuth(){
       if(!cred) return Promise.resolve(false);
       return checkCredential(cred,pw).then(function(ok){
         if(!ok) return false;
+        upgradeCredentialIfNeeded(cred,pw,role);
         startSession(cred.username,role,cred.displayName,cred.roleTitle,
           {source:"local"});
         state.tab="dashboard"; render();
@@ -8061,11 +8842,13 @@ function leadmenHtml(){
     '<span class="note">One ZIP file with every leadman\'s report picture. '+
     'Open it and send the pictures one by one on WhatsApp.</span></div>';
   html+='<div class="grid lead-grid">'+groups.map(function(g,i){
-    var number=state.master? state.master.whatsapp[g.name.toLowerCase()] : "";
+    var number=(state.master && state.master.whatsapp)? state.master.whatsapp[g.name.toLowerCase()] : "";
     var waNumber=cellStr(number).replace(/\D/g,"");
-    var waButton=waNumber
+    var waButton=isWorker()
+      ? '<button class="btn btn-whatsapp btn-sm" data-wa-admin-only="'+esc(g.name)+'">Send to WhatsApp</button>'
+      : waNumber
       ? '<a class="btn btn-whatsapp btn-sm" data-wa-link="'+esc(g.name)+'" href="https://wa.me/'+waNumber+
-        '?text='+encodeURIComponent(whatsappText(g))+'" target="_blank" rel="noopener">Send to WhatsApp</a>'
+        '?text='+encodeURIComponent(whatsappText(g))+'" target="_blank" rel="noopener noreferrer">Send to WhatsApp</a>'
       : '<button class="btn btn-whatsapp btn-sm" data-wa-send-missing="'+esc(g.name)+'">Send to WhatsApp</button>';
     if(isWorker()){
       return '<div class="card lead-card"><h3><button type="button" class="lead-name-btn" '+
@@ -8435,10 +9218,15 @@ function settingsHtml(){
       }).join("")+'</select></div>'+
       '<button class="btn btn-soft" type="submit">Save Name and Role</button></form>'+
       '<form id="change-pass-form" style="margin-top:16px">'+
-      '<div class="field"><label for="old-pass">Old password</label><input id="old-pass" type="password" required></div>'+
-      '<div class="field"><label for="new-pass">New password</label><input id="new-pass" type="password" required></div>'+
-      '<div class="field"><label for="new-pass2">Write new password again</label><input id="new-pass2" type="password" required></div>'+
-      '<button class="btn btn-primary" type="submit">Change password</button></form></div>'+
+      '<div class="field"><label for="old-pass">Old password</label><input id="old-pass" type="password" autocomplete="current-password" required></div>'+
+      '<div class="field"><label for="new-pass">New password</label><input id="new-pass" type="password" autocomplete="new-password" minlength="'+MIN_PASSWORD_LENGTH+'" required>'+
+      '<span class="note">At least '+MIN_PASSWORD_LENGTH+' characters. Existing passwords keep working until changed.</span></div>'+
+      '<div class="field"><label for="new-pass2">Write new password again</label><input id="new-pass2" type="password" autocomplete="new-password" minlength="'+MIN_PASSWORD_LENGTH+'" required></div>'+
+      '<button class="btn btn-primary" type="submit">Change password</button></form>'+
+      '<label class="remind-row" style="margin-top:14px"><input type="checkbox" id="clear-prefs-logout"'+
+      (currentUser && clearPrefsOnLogoutEnabled(currentUser.username)? " checked" : "")+
+      '><span><b>Clear my preferences on this device when I logout</b><br>'+
+      '<span class="note">For shared computers: removes your saved theme, charts, columns and reminder choices from this device on logout. Your Supabase settings load again on your next login.</span></span></label></div>'+
     supabaseSettingsHtml(sHead)+
     '<div class="card settings-card">'+sHead("users","Add New User")+
       (sbCfg
@@ -8446,7 +9234,8 @@ function settingsHtml(){
           '<b>Name</b> and <b>Role</b>. When a user logs in, his name and Role show on his Dashboard, for example:<br>'+
           '<b>Shuaib Ahmed</b><br>Role: Foreman<br>'+
           'A Worker sees Dashboard, Leadmen and Smart Search. Upload, Performance, History, '+
-          'Dashboard Images and Settings stay hidden for him.</p>'+
+          'Dashboard Images and Settings stay hidden for him. WhatsApp numbers and history are Admin-only, so a Worker cannot read them through the API.</p>'+
+          '<p class="note">Security: keep public sign-ups OFF in Supabase. Create/Delete here uses the Admin Edge Function (Supabase card &gt; Advanced). If it is not deployed yet, this page shows Supabase Dashboard steps instead of using unsafe public signup.</p>'+
           (sbAdmin? ""
             : '<div class="alert alert-warn">Login with your <b>Supabase Admin account</b> first '+
               '(create it in the Supabase card above, then logout and login). '+
@@ -8469,8 +9258,8 @@ function settingsHtml(){
       (sbCfg? '<span class="note">Letters, numbers, dot, dash and underscore only.</span>' : "")+
       '</div>'+
       '<div class="field"><label for="worker-pass">Password</label>'+
-      '<input id="worker-pass" type="password" autocomplete="new-password" required>'+
-      (sbCfg? '<span class="note">At least 6 characters for Supabase.</span>' : "")+
+      '<input id="worker-pass" type="password" autocomplete="new-password" minlength="'+MIN_PASSWORD_LENGTH+'" required>'+
+      '<span class="note">At least '+MIN_PASSWORD_LENGTH+' characters.</span>'+
       '</div>'+
       '<div class="field"><label for="worker-pass2">Write password again</label>'+
       '<input id="worker-pass2" type="password" autocomplete="new-password" required></div>'+
@@ -8512,7 +9301,8 @@ function settingsHtml(){
       (sbSessionActive()
         ? 'Your live data is saved in Supabase; the backup is an extra safety copy.'
         : 'In local mode this backup is your safety copy.')+
-      (userPrefs.lastBackupAt? '<br>Last backup: <b>'+fmtDateTime(userPrefs.lastBackupAt)+'</b>' : '')+'</p>'+
+      (userPrefs.lastBackupAt? '<br>Last backup: <b>'+fmtDateTime(userPrefs.lastBackupAt)+'</b>' : '')+
+      '<br><span class="note">Restore first checks the file and shows counts for your confirm - it never overwrites live data silently.</span></p>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
       '<button class="btn btn-green" id="backup-download">'+icon("download",16)+' Download backup</button>'+
       '<label class="btn btn-soft" style="cursor:pointer">'+icon("upload",16)+
@@ -8651,7 +9441,8 @@ function showModal(title, bodyHtml, wide){
 function closeModal(){ $("#modal-root").innerHTML=""; }
 function showMessage(title, html){
   showModal(title,'<p style="line-height:1.65;font-size:15px">'+html+'</p>'+
-    '<button class="btn btn-primary" onclick="document.getElementById(\'modal-root\').innerHTML=\'\'">OK</button>');
+    '<button class="btn btn-primary" type="button" id="message-ok">OK</button>');
+  $("#message-ok").addEventListener("click",closeModal);
 }
 function showUploadSummary(result){
   var cmp=result.cmp, counts=result.counts, total=state.comments.length;
@@ -8718,6 +9509,167 @@ function showCommentDetail(index){
       : '<p class="note">No history yet. History is recorded when new reports are uploaded and compared.</p>'));
 }
 
+/* Backup restore security: strict schema check, size/count limits,
+   a count preview, and explicit confirm before anything is
+   overwritten (locally or in Supabase). An empty backup needs an
+   extra tick, so it can never wipe live data by accident. */
+function validateBackupData(data){
+  function fail(msg){ throw new Error(msg); }
+  function isObj(v){ return !!v && typeof v==="object" && !Array.isArray(v); }
+  function checkKeys(obj,allowed,label){
+    Object.keys(obj).forEach(function(k){
+      if(k==="__proto__" || k==="constructor" || k==="prototype")
+        fail("Backup file has an unsafe field ("+label+"). Restore stopped. Your live data is safe.");
+      if(allowed && allowed.indexOf(k)===-1)
+        fail("Backup file has an unknown field '"+k+"' ("+label+"). Restore stopped. Your live data is safe.");
+    });
+  }
+  function checkArray(v,max,label){
+    if(v==null) return [];
+    if(!Array.isArray(v)) fail("Backup "+label+" is not a list. Restore stopped. Your live data is safe.");
+    if(v.length>max) fail("Backup "+label+" is too large ("+v.length.toLocaleString()+"). Maximum is "+max.toLocaleString()+". Restore stopped. Your live data is safe.");
+    return v;
+  }
+  function checkObject(v,maxKeys,label){
+    if(v==null) return {};
+    if(!isObj(v)) fail("Backup "+label+" is not valid. Restore stopped. Your live data is safe.");
+    if(Object.keys(v).length>maxKeys)
+      fail("Backup "+label+" is too large. Restore stopped. Your live data is safe.");
+    checkKeys(v,null,label);
+    return v;
+  }
+  if(!isObj(data)) fail("This is not a backup file of this system.");
+  (function scanKeys(v,depth){
+    if(!v || typeof v!=="object") return;
+    if(depth>12) fail("Backup file is nested too deeply. Restore stopped. Your live data is safe.");
+    Object.keys(v).forEach(function(k){
+      if(k==="__proto__" || k==="constructor" || k==="prototype")
+        fail("Backup file has an unsafe field. Restore stopped. Your live data is safe.");
+      scanKeys(v[k],depth+1);
+    });
+  })(data,0);
+  checkKeys(data,["app","version","exportedAt","comments","master",
+    "inspectionMeta","masterMeta","uploadHistory","performanceLog",
+    "inspectionRaw","miAssignments","sendLog","commentHistory",
+    "lastComparison"],"backup");
+  if(data.app!=="comments-management-system" || data.version!==1)
+    fail("This is not a backup file of this system (app/version check failed).");
+  if(data.exportedAt!=null &&
+     (typeof data.exportedAt!=="string" || isNaN(Date.parse(data.exportedAt))))
+    fail("Backup export date is not valid. Restore stopped. Your live data is safe.");
+  var comments=checkArray(data.comments,100000,"comments");
+  comments.forEach(function(c){
+    if(!isObj(c)) fail("Backup comments are not valid. Restore stopped. Your live data is safe.");
+    checkKeys(c,null,"comment");
+    Object.keys(c).forEach(function(k){
+      var v=c[k];
+      if(v!=null && typeof v!=="string" && typeof v!=="number" &&
+         typeof v!=="boolean")
+        fail("Backup comment field '"+k+"' is not valid. Restore stopped. Your live data is safe.");
+      if(typeof v==="string" && v.length>20000)
+        fail("Backup comment field '"+k+"' is too long. Restore stopped. Your live data is safe.");
+    });
+  });
+  var master=data.master==null? null : data.master;
+  var panelCount=0, packingCount=0, whatsappCount=0;
+  if(master!=null){
+    if(!isObj(master)) fail("Backup Master File data is not valid. Restore stopped. Your live data is safe.");
+    checkKeys(master,["panels","panelsLoose","packing","packingLoose",
+      "whatsapp","panelCount","packingCount","whatsappCount","sheets"],
+      "Master File");
+    panelCount=Object.keys(checkObject(master.panels,100000,"panels")).length;
+    checkObject(master.panelsLoose,100000,"panels");
+    packingCount=Object.keys(checkObject(master.packing,100000,"packing")).length;
+    checkObject(master.packingLoose,100000,"packing");
+    whatsappCount=Object.keys(checkObject(master.whatsapp,5000,"WhatsApp numbers")).length;
+    if(master.sheets!=null) checkArray(master.sheets,MAX_WORKBOOK_SHEETS,"sheets");
+  }
+  ["inspectionMeta","masterMeta","lastComparison"].forEach(function(k){
+    if(data[k]!=null && !isObj(data[k]))
+      fail("Backup "+k+" is not valid. Restore stopped. Your live data is safe.");
+    if(isObj(data[k])) checkKeys(data[k],null,k);
+  });
+  var uploadHistory=checkArray(data.uploadHistory,500,"upload history");
+  var performanceLog=checkArray(data.performanceLog,2000,"performance log");
+  var sendLog=checkArray(data.sendLog,1000,"sending log");
+  checkObject(data.miAssignments,100000,"MI assignments");
+  checkObject(data.commentHistory,100000,"comment history");
+  if(data.inspectionRaw!=null){
+    if(!isObj(data.inspectionRaw) ||
+       !Array.isArray(data.inspectionRaw.rows) ||
+       data.inspectionRaw.rows.length>10000)
+      fail("Backup raw report is not valid or too large. Restore stopped. Your live data is safe.");
+    data.inspectionRaw.rows.forEach(function(row){
+      if(!Array.isArray(row) || row.length>MAX_SHEET_COLS)
+        fail("Backup raw report row is not valid. Restore stopped. Your live data is safe.");
+    });
+  }
+  return {comments:comments.length,panels:panelCount,
+    packing:packingCount,whatsapp:whatsappCount,
+    uploadHistory:uploadHistory.length,
+    performanceLog:performanceLog.length,
+    exportedAt:data.exportedAt||"",
+    empty:!comments.length && !master};
+}
+function showBackupRestorePreview(data,counts){
+  var currentPanels=state.master && state.master.panels
+    ? Object.keys(state.master.panels).length : 0;
+  showModal("Restore backup?",
+    '<p style="line-height:1.65">Check the backup counts first. '+
+    'Nothing is changed until you press <b>Yes, restore</b>.</p>'+
+    '<table><tbody>'+
+    '<tr><td data-l="Item">Backup exported</td><td data-l="Value">'+
+      esc(counts.exportedAt? fmtDateTime(Date.parse(counts.exportedAt)) : "Not written")+'</td></tr>'+
+    '<tr><td data-l="Item">Comments</td><td data-l="Value">'+counts.comments.toLocaleString()+
+      ' (now: '+state.comments.length.toLocaleString()+')</td></tr>'+
+    '<tr><td data-l="Item">Master panels</td><td data-l="Value">'+counts.panels.toLocaleString()+
+      ' (now: '+currentPanels.toLocaleString()+')</td></tr>'+
+    '<tr><td data-l="Item">Packing dates</td><td data-l="Value">'+counts.packing.toLocaleString()+'</td></tr>'+
+    '<tr><td data-l="Item">WhatsApp numbers</td><td data-l="Value">'+counts.whatsapp.toLocaleString()+'</td></tr>'+
+    '<tr><td data-l="Item">Upload history</td><td data-l="Value">'+counts.uploadHistory.toLocaleString()+'</td></tr>'+
+    '<tr><td data-l="Item">Performance records</td><td data-l="Value">'+counts.performanceLog.toLocaleString()+'</td></tr>'+
+    '</tbody></table>'+
+    '<p style="line-height:1.65;margin-top:12px">This will <b>overwrite</b> '+
+    'the current comments, Master File and history'+
+    (sbCanWriteData()? ' on this device <b>and in Supabase for all users</b>' : ' on this device')+
+    '. Download a fresh backup first if you may need the current data.</p>'+
+    (counts.empty
+      ? '<label class="remind-row"><input type="checkbox" id="backup-empty-confirm">'+
+        '<span><b>This backup is empty.</b><br><span class="note">I understand restoring it will clear the current data'+
+        (sbCanWriteData()? ' in Supabase for all users' : '')+'.</span></span></label>'
+      : "")+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
+    '<button class="btn btn-danger" type="button" id="backup-restore-yes">Yes, restore</button>'+
+    '<button class="btn btn-soft" type="button" id="backup-restore-no">Cancel</button></div>',true);
+  $("#backup-restore-no").addEventListener("click",closeModal);
+  $("#backup-restore-yes").addEventListener("click",function(){
+    if(counts.empty){
+      var tick=$("#backup-empty-confirm");
+      if(!tick || !tick.checked){
+        toast("Please tick the empty-backup confirm box first, or press Cancel.");
+        return;
+      }
+    }
+    closeModal();
+    ["comments","master","inspectionMeta","inspectionRaw","miAssignments","sendLog","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison"]
+      .forEach(function(k){ if(data[k]!=null) state[k]=data[k]; });
+    if(counts.empty){
+      state.comments=[]; state.master=null;
+      state.inspectionMeta=null; state.masterMeta=null;
+      state.inspectionRaw=null; state.miAssignments={};
+      state.sendLog=[]; state.uploadHistory=[];
+      state.performanceLog=[]; state.commentHistory={};
+      state.lastComparison=null;
+    }
+    fixStoredMasterLocations();
+    reclassifyAll();
+    saveState().then(function(){
+      return sbSaveAfterChange(["inspection","master","history"],"Data",
+        {allowEmpty:true});
+    }).then(function(){ toast("Backup restored."); goTab("dashboard"); })
+    .catch(function(err){ showMessage("Restore failed",esc(err.message)); });
+  });
+}
 function downloadBackupFile(){
   var data={app:"comments-management-system",version:1,exportedAt:new Date().toISOString(),
     comments:state.comments,master:state.master,inspectionMeta:state.inspectionMeta,
@@ -9155,6 +10107,11 @@ function bindAppEvents(){
       sbPullData({preserveScroll:true});
     } else toast(info.title);
   });
+  document.querySelectorAll("[data-wa-admin-only]").forEach(function(b){
+    b.addEventListener("click",function(){
+      toast("WhatsApp numbers are Admin-only for security. Please use Share Picture.");
+    });
+  });
   document.querySelectorAll("[data-wa-send-missing]").forEach(function(b){
     b.addEventListener("click",function(){
       toast("WhatsApp number for "+b.getAttribute("data-wa-send-missing")+
@@ -9534,6 +10491,10 @@ function bindAppEvents(){
   if(sbCopySql) sbCopySql.addEventListener("click",function(){
     copyText(SUPABASE_SQL,"SQL setup copied. Paste it in Supabase SQL Editor and press Run.");
   });
+  var sbCopyEdge=$("#sb-copy-edge");
+  if(sbCopyEdge) sbCopyEdge.addEventListener("click",function(){
+    copyText(EDGE_FUNCTION_CODE,"Edge Function code copied. Deploy it in Supabase > Edge Functions as digital-book-admin-users.");
+  });
   var sbRefresh=$("#sb-refresh-users");
   if(sbRefresh) sbRefresh.addEventListener("click",function(){
     supabaseUsers=null; supabaseStatus=null; render();
@@ -9542,22 +10503,54 @@ function bindAppEvents(){
   if(sbCheckBtn) sbCheckBtn.addEventListener("click",function(){
     var box=$("#sb-public-result");
     if(box) box.innerHTML='<p class="note">Checking without login, like a public person...</p>';
-    sbPublicCheck().then(function(results){
+    sbPublicCheck().then(function(check){
+      var results=check.tables, signup=check.signup;
       var exposed=results.filter(function(r){ return r.rows>0; });
       var missing=results.filter(function(r){ return r.missing; });
+      var writeExposed=results.filter(function(r){
+        return r.insert==="exposed" || r.update==="exposed" ||
+          r.del==="exposed"; });
+      var writeReached=results.filter(function(r){
+        return r.insert==="reached"; });
+      var writeNoRows=results.filter(function(r){
+        return r.update==="no-rows" || r.del==="no-rows"; });
+      var writeUnknown=results.filter(function(r){
+        return r.insert==="unknown" || r.update==="unknown" ||
+          r.del==="unknown"; });
+      var problems=[], warnings=[];
+      if(exposed.length) problems.push("SELECT returned data from "+
+        exposed.map(function(r){ return esc(r.table)+" ("+r.rows+" record(s))"; }).join(", "));
+      if(writeExposed.length) problems.push("INSERT/UPDATE/DELETE changed data in "+
+        writeExposed.map(function(r){ return esc(r.table); }).join(", "));
+      if(writeReached.length) problems.push("INSERT was not blocked by RLS/revoke in "+
+        writeReached.map(function(r){ return esc(r.table); }).join(", ")+
+        " (only a table rule stopped the harmless test row)");
+      if(signup.status==="exposed" || signup.status==="open")
+        problems.push(esc(signup.msg));
+      if(missing.length) warnings.push("These tables are not created yet: "+
+        missing.map(function(r){ return esc(r.table); }).join(", ")+
+        ". Run the SQL setup in Advanced below.");
+      if(writeNoRows.length) warnings.push("UPDATE/DELETE changed 0 rows in "+
+        writeNoRows.map(function(r){ return esc(r.table); }).join(", ")+
+        ", but Supabase did not refuse the request. Re-run the SQL setup so anon access is revoked from public and anon.");
+      if(writeUnknown.length) warnings.push("Some write tests gave an unclear reply in "+
+        writeUnknown.map(function(r){ return esc(r.table); }).join(", ")+
+        ". Re-run the SQL setup, then check again.");
+      if(signup.status==="unknown") warnings.push(esc(signup.msg));
       var html;
-      if(exposed.length){
-        html='<div class="alert alert-error" role="alert">Public check FAILED: without login, Supabase returned data from '+
-          exposed.map(function(r){ return esc(r.table)+" ("+r.rows+" record(s))"; }).join(", ")+
-          '. Run the SQL setup above in Supabase SQL Editor to lock the tables, then check again.</div>';
-      } else if(missing.length){
-        html='<div class="alert alert-warn" role="alert">Public check: no data is visible without login, but these tables are not created yet: '+
-          missing.map(function(r){ return esc(r.table); }).join(", ")+
-          '. Run the SQL setup above in Supabase SQL Editor, then check again.</div>';
+      if(problems.length){
+        html='<div class="alert alert-error" role="alert"><b>Public check FAILED.</b><br>'+
+          problems.join("<br>")+
+          (warnings.length? "<br>"+warnings.join("<br>") : "")+
+          '<br>Fix: run the SQL setup in Advanced, turn OFF public sign-ups in Authentication, then check again.</div>';
+      } else if(warnings.length){
+        html='<div class="alert alert-warn" role="alert"><b>Public check: no data exposed, but setup is not complete.</b><br>'+
+          warnings.join("<br>")+'</div>';
       } else {
-        html='<div class="alert alert-ok" role="status">Public check passed: without login, Supabase returned 0 records from every table ('+
-          results.map(function(r){ return esc(r.table); }).join(", ")+
-          '). Public people cannot see the data. Only logged-in users can.</div>';
+        html='<div class="alert alert-ok" role="status"><b>Public check passed.</b> '+
+          'Without login, SELECT returned 0 records from every table, '+
+          'INSERT/UPDATE/DELETE were blocked, and public signup is OFF. '+
+          'Public people cannot see or change the data. Only logged-in users can.</div>';
       }
       var box2=$("#sb-public-result");
       if(box2) box2.innerHTML=html;
@@ -9575,26 +10568,17 @@ function bindAppEvents(){
       toast("Your username has characters Supabase cannot use. Username must have letters, numbers, dot, dash and underscore only.");
       return;
     }
-    if(pw.length<6){ toast("Supabase password must be at least 6 characters."); return; }
+    if(pw.length<MIN_PASSWORD_LENGTH){ toast("Supabase password must be at least "+MIN_PASSWORD_LENGTH+" characters."); return; }
     if(pw!==$("#sb-admin-pass2").value){
       toast("Both passwords are not the same."); return;
     }
-    setProcessing("Creating your Supabase Admin account...");
-    sbCreateAuthUser(currentUser.username,pw,displayNameOf(currentUser),
-      roleTitleOf(currentUser),"full")
-    .then(function(){
-      setProcessing(null); supabaseUsers=null;
-      supabaseStatus={ok:true,msg:"Supabase Admin account created for username "+
-        currentUser.username+". Now logout and login with this username and Supabase password. "+
-        "After that, add users in Add New User - they will save in Supabase."};
-      render();
-      toast("Supabase Admin account created. Logout and login with it.");
-    })
-    .catch(function(err){
-      setProcessing(null);
-      supabaseStatus={ok:false,msg:"Could not create Supabase Admin account: "+err.message};
-      render();
-    });
+    showDashboardUserSteps("Create Supabase Admin in Dashboard",
+      "For security, the first Admin is <b>not</b> created by public "+
+      "signup. Create it in the Supabase Dashboard with the password "+
+      "you just wrote, run the SQL, then logout here and login with "+
+      "this username and password.",
+      currentUser.username,displayNameOf(currentUser),
+      roleTitleOf(currentUser),"full");
   });
   document.querySelectorAll("[data-sb-user-delete]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -9602,19 +10586,27 @@ function bindAppEvents(){
       var username=b.getAttribute("data-sb-username");
       showModal("Delete Supabase user?",
         '<p style="line-height:1.65">User <b>'+esc(username)+
-        '</b> will be removed from Digital Book and will not be able to login again.</p>'+
+        '</b> will be removed from Digital Book and Supabase Auth '+
+        '(both the profile and the login) and will not be able to '+
+        'login again.</p>'+
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
         '<button class="btn btn-danger" id="sb-del-yes">Yes, delete</button>'+
         '<button class="btn btn-soft" id="sb-del-no">Cancel</button></div>');
       $("#sb-del-no").addEventListener("click",closeModal);
       $("#sb-del-yes").addEventListener("click",function(){
-        sbFetch("/rest/v1/digital_book_profiles?id=eq."+encodeURIComponent(id),
-          {method:"DELETE",token:currentUser.accessToken})
+        setProcessing("Deleting user securely...");
+        sbAdminUserAction("delete",{id:id,username:username})
         .then(function(){
+          setProcessing(null);
           supabaseUsers=null; closeModal(); render();
           toast("Supabase user deleted: "+username);
         })
-        .catch(function(err){ toast("Delete failed: "+err.message); });
+        .catch(function(err){
+          setProcessing(null);
+          if(err.code==="EDGE_NOT_DEPLOYED"){
+            closeModal(); showEdgeNotDeployedDelete(username);
+          } else toast("Delete failed: "+err.message);
+        });
       });
     });
   });
@@ -9622,7 +10614,7 @@ function bindAppEvents(){
   if(passForm) passForm.addEventListener("submit",function(e){
     e.preventDefault();
     var oldPw=$("#old-pass").value, newPw=$("#new-pass").value;
-    var minLen=(currentUser && currentUser.source==="supabase")? 6 : 4;
+    var minLen=MIN_PASSWORD_LENGTH;
     if(newPw.length<minLen){
       toast("New password must be at least "+minLen+" characters."); return; }
     if(newPw!==$("#new-pass2").value){ toast("Both new passwords are not the same."); return; }
@@ -9669,6 +10661,13 @@ function bindAppEvents(){
         toast("Password changed."); render();
       });
     });
+  });
+  var clearPrefsBox=$("#clear-prefs-logout");
+  if(clearPrefsBox) clearPrefsBox.addEventListener("change",function(){
+    setClearPrefsOnLogout(currentUser.username,clearPrefsBox.checked);
+    toast(clearPrefsBox.checked
+      ? "Your preferences on this device will clear on logout."
+      : "Your preferences on this device will stay after logout.");
   });
   var profileForm=$("#profile-form");
   if(profileForm) profileForm.addEventListener("submit",function(e){
@@ -9719,14 +10718,16 @@ function bindAppEvents(){
         toast("Username must have letters, numbers, dot, dash and underscore only.");
         return;
       }
-      if(pw.length<6){ toast("Worker password must be at least 6 characters for Supabase."); return; }
+      if(pw.length<MIN_PASSWORD_LENGTH){ toast("Worker password must be at least "+MIN_PASSWORD_LENGTH+" characters."); return; }
       if(supabaseUsers && supabaseUsers.some(function(w){
            return w.username.toLowerCase()===username.toLowerCase(); })){
         toast("This username is already used in Supabase. Please choose another username.");
         return;
       }
-      setProcessing("Creating user in Supabase...");
-      sbCreateAuthUser(username,pw,fullName,roleTitle,"worker",currentUser.accessToken)
+      setProcessing("Creating user securely...");
+      sbAdminUserAction("create",{username:username.toLowerCase(),
+        password:pw,displayName:fullName,roleTitle:roleTitle,
+        accessRole:"worker"})
       .then(function(){
         setProcessing(null); supabaseUsers=null;
         toast("User account created in Supabase: "+fullName+" (Role: "+roleTitle+
@@ -9735,11 +10736,19 @@ function bindAppEvents(){
       })
       .catch(function(err){
         setProcessing(null);
-        toast("Could not create Supabase user: "+err.message);
+        if(err.code==="EDGE_NOT_DEPLOYED"){
+          showDashboardUserSteps("Create user in Supabase Dashboard",
+            "The secure Edge Function is not deployed yet, so this "+
+            "page will <b>not</b> use unsafe public signup. Create "+
+            "this user in the Supabase Dashboard with the password "+
+            "you just wrote, then run the SQL. Keep public "+
+            "sign-ups OFF.",
+            username,fullName,roleTitle,"worker");
+        } else toast("Could not create Supabase user: "+err.message);
       });
       return;
     }
-    if(pw.length<4){ toast("Worker password must be at least 4 characters."); return; }
+    if(pw.length<MIN_PASSWORD_LENGTH){ toast("Worker password must be at least "+MIN_PASSWORD_LENGTH+" characters."); return; }
     var accounts=getAccounts();
     if(usernameTaken(username,accounts)){
       toast("This username is already used. Please choose another username.");
@@ -9775,21 +10784,28 @@ function bindAppEvents(){
   if(backup) backup.addEventListener("click",function(){ downloadBackupFile(); });
   var restore=$("#backup-restore");
   if(restore) restore.addEventListener("change",function(){
-    var file=restore.files[0]; if(!file) return;
+    var file=restore.files[0]; restore.value="";
+    if(!file) return;
+    if(!/\.json$/i.test(file.name||"")){
+      showMessage("Restore failed","Please choose a Digital Book backup .json file. Your live data is safe.");
+      return;
+    }
+    if(file.size>MAX_BACKUP_FILE_BYTES){
+      showMessage("Restore failed","This backup file is too large ("+
+        Math.round(file.size/1024/1024)+" MB). Maximum is "+
+        Math.round(MAX_BACKUP_FILE_BYTES/1024/1024)+
+        " MB. Your live data is safe.");
+      return;
+    }
     file.text().then(function(text){
-      var data=JSON.parse(text);
-      if(!data || data.app!=="comments-management-system" || !Array.isArray(data.comments))
-        throw new Error("This is not a backup file of this system.");
-      ["comments","master","inspectionMeta","inspectionRaw","miAssignments","sendLog","masterMeta","uploadHistory","performanceLog","commentHistory","lastComparison"]
-        .forEach(function(k){ if(data[k]!=null) state[k]=data[k]; });
-      fixStoredMasterLocations();
-      reclassifyAll();
-      return saveState();
-    }).then(function(){
-      return sbSaveAfterChange(["inspection","master","history"],"Data",
-        {allowEmpty:true});
-    }).then(function(){ toast("Backup restored."); goTab("dashboard"); })
-    .catch(function(err){ showMessage("Restore failed", esc(err.message)); });
+      var data;
+      try{ data=JSON.parse(text); }
+      catch(e){ throw new Error("This backup file is not valid JSON. Your live data is safe."); }
+      var counts=validateBackupData(data);
+      showBackupRestorePreview(data,counts);
+    }).catch(function(err){
+      showMessage("Restore failed",esc(err.message));
+    });
   });
   var clearData=$("#clear-data");
   if(clearData) clearData.addEventListener("click",function(){

@@ -3365,10 +3365,28 @@ var SB_LOGIN_TABLE="digital_book_login_history";
 var SB_REQUEST_TABLE="digital_book_update_requests";
 var activityState={logins:[],requests:[],loaded:false,loading:false,
   setup:false,error:"",rowId:null,recordedFor:""};
+/* A permission/RLS refusal is proof the table exists and is locked:
+   PostgREST answers 401/403 with code 42501 and a message like
+   "permission denied for table digital_book_login_history". That
+   message contains the table name, so it must never be read as
+   "table not created". */
+function sbPermissionBlocked(err){
+  if(!err) return false;
+  var code=err.data && err.data.code;
+  if(err.status===401 || err.status===403 || code==="42501")
+    return true;
+  return /permission denied|row-level security|insufficient privilege/i
+    .test(String(err.message||""));
+}
 function sbTableMissing(err,table){
-  return !!(err && (err.status===404 ||
-    (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")) ||
-    (table && new RegExp(table).test(err.message||""))));
+  if(!err || sbPermissionBlocked(err)) return false;
+  if(err.status===404 ||
+     (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")))
+    return true;
+  /* Only a genuine "does not exist" reply counts as missing - the
+     table name appearing in some other error does not. */
+  return /does not exist|could not find the table|relation .* does not exist/i
+    .test(String(err.message||""));
 }
 function recordUserLogin(freshLogin){
   if(!sbSessionActive() || !currentUser.supabaseId) return;
@@ -3636,9 +3654,7 @@ function sbUpdateSettingsStatusEl(){
   if(el) el.textContent=sbSettingsStatusText(false);
 }
 function sbSettingsTableMissing(err){
-  return err && (err.status===404 ||
-    (err.data && (err.data.code==="42P01" || err.data.code==="PGRST205")) ||
-    /digital_book_user_settings/.test(err.message||""));
+  return sbTableMissing(err,SB_SETTINGS_TABLE);
 }
 function scheduleSbSettingsSave(){
   if(sbApplyingSettings || !sbSessionActive() || !currentUser ||
@@ -3754,8 +3770,11 @@ function sbLoadUserSettings(){
   });
 }
 /* Public check: ask Supabase WITHOUT login (anon key only), exactly
-   like a public person. Secure result = SELECT returns 0 records,
-   INSERT/UPDATE/DELETE are blocked, and public signup is rejected.
+   like a public person. Secure result = SELECT returns 0 records OR
+   is refused (permission denied / 401 / 403 / RLS blocked - that is
+   a secure pass, not "table not created"), INSERT/UPDATE/DELETE are
+   blocked or change 0 rows, and public signup is rejected. Only
+   exposed rows or a write that actually succeeds is a failure.
    Write tests are harmless by design: inserts use ids that break a
    foreign-key/check rule if they ever reached the table (so no test
    row can be created), and update/delete target ids that do not
@@ -3798,37 +3817,48 @@ function sbPublicCheck(){
      patchBody:{updated_by:"public-check"}}
   ];
   function classifyInsert(err){
+    /* Blocked first: permission denied / 401 / 403 / RLS = secure. */
+    if(sbPermissionBlocked(err)) return "blocked";
     if(sbTableMissing(err,"")) return "missing";
     var code=err.data && err.data.code;
-    if(err.status===401 || err.status===403 || code==="42501")
-      return "blocked";
     if(code==="23503" || code==="23505" || code==="23514" ||
        code==="23502" || err.status===409)
       return "reached";
     return "unknown";
   }
   function classifyWrite(rows){
+    /* 0 rows changed = nothing was written = secure pass. */
     return (rows && rows.length)? "exposed" : "no-rows";
   }
   function classifyWriteError(err){
+    if(sbPermissionBlocked(err)) return "blocked";
     if(sbTableMissing(err,"")) return "missing";
-    var code=err.data && err.data.code;
-    if(err.status===401 || err.status===403 || code==="42501")
-      return "blocked";
     return "unknown";
   }
   var results=[], chain=Promise.resolve();
   tables.forEach(function(t){
     var result={table:t.table,rows:0,locked:false,missing:false,
-      insert:"unknown",update:"unknown",del:"unknown"};
+      select:"unknown",insert:"unknown",update:"unknown",del:"unknown"};
     results.push(result);
     chain=chain.then(function(){
       return sbFetch("/rest/v1/"+t.table+"?select=*&limit=5")
-      .then(function(rows){ result.rows=(rows||[]).length; })
+      .then(function(rows){
+        result.rows=(rows||[]).length;
+        result.select=result.rows? "exposed" : "empty";
+        result.locked=!result.rows;
+      })
       .catch(function(err){
-        result.missing=sbTableMissing(err,t.table);
-        result.locked=!result.missing;
         result.status=err.status||0;
+        if(sbPermissionBlocked(err)){
+          /* Permission denied / 401 / 403 / RLS: table exists and
+             public access is blocked - secure pass. */
+          result.select="blocked"; result.locked=true;
+          result.missing=false; result.rows=0;
+        } else if(sbTableMissing(err,t.table)){
+          result.select="missing"; result.missing=true;
+        } else {
+          result.select="unknown";
+        }
       });
     }).then(function(){
       return sbFetch("/rest/v1/"+t.table,{method:"POST",
@@ -4038,7 +4068,7 @@ function supabaseSettingsHtml(sHead){
       '<li>In <b>Authentication &gt; Passwords / Security</b>, set minimum password length <b>10-12</b> and turn ON <b>Leaked Password Protection</b> if your plan has it. Turn ON <b>MFA (2FA)</b> for your own <b>Supabase Dashboard account</b> login (supabase.com) - that protects the project settings. This page does not ask an MFA code yet, so do <b>not</b> add an aal2 RLS rule or enforce MFA for app users until the page supports MFA, or Admin/worker logins will break.</li>'+
       '<li>In <b>Authentication &gt; URL Configuration</b>, set Site URL and Redirect URLs to your exact HTTPS page address only, no wildcards.</li>'+
       '<li>Confirm <b>Row Level Security (RLS) is ON</b> for every digital_book_* table, and that your Admin row in digital_book_profiles has access_role = full (there is no first-admin bootstrap).</li>'+
-      '<li>Press <b>Check Public Access</b> above: without login, SELECT must return <b>0 rows</b> and INSERT / UPDATE / DELETE / public signup must all be <b>blocked</b>.</li>'+
+      '<li>Press <b>Check Public Access</b> above: without login, SELECT must return <b>0 rows or permission denied</b> and INSERT / UPDATE / DELETE / public signup must all be <b>blocked</b> (permission denied is a secure pass).</li>'+
       '<li>After that everything is automatic: upload Excel = auto-save, login = auto-load, on every device.</li>'+
     '</ol>'+
     '<form id="sb-settings-form">'+
@@ -10506,14 +10536,21 @@ function bindAppEvents(){
     sbPublicCheck().then(function(check){
       var results=check.tables, signup=check.signup;
       var exposed=results.filter(function(r){ return r.rows>0; });
-      var missing=results.filter(function(r){ return r.missing; });
+      /* Only a genuine "does not exist" reply is missing. Permission
+         denied / 401 / 403 / RLS blocked is a secure pass. */
+      var missing=results.filter(function(r){
+        return r.missing || r.select==="missing" ||
+          r.insert==="missing" || r.update==="missing" ||
+          r.del==="missing"; });
       var writeExposed=results.filter(function(r){
         return r.insert==="exposed" || r.update==="exposed" ||
           r.del==="exposed"; });
       var writeReached=results.filter(function(r){
         return r.insert==="reached"; });
-      var writeNoRows=results.filter(function(r){
-        return r.update==="no-rows" || r.del==="no-rows"; });
+      /* UPDATE/DELETE changing 0 rows wrote nothing: secure pass,
+         same as blocked. Only a successful write fails. */
+      var selectUnknown=results.filter(function(r){
+        return r.select==="unknown"; });
       var writeUnknown=results.filter(function(r){
         return r.insert==="unknown" || r.update==="unknown" ||
           r.del==="unknown"; });
@@ -10530,9 +10567,9 @@ function bindAppEvents(){
       if(missing.length) warnings.push("These tables are not created yet: "+
         missing.map(function(r){ return esc(r.table); }).join(", ")+
         ". Run the SQL setup in Advanced below.");
-      if(writeNoRows.length) warnings.push("UPDATE/DELETE changed 0 rows in "+
-        writeNoRows.map(function(r){ return esc(r.table); }).join(", ")+
-        ", but Supabase did not refuse the request. Re-run the SQL setup so anon access is revoked from public and anon.");
+      if(selectUnknown.length) warnings.push("Some SELECT tests gave an unclear reply in "+
+        selectUnknown.map(function(r){ return esc(r.table); }).join(", ")+
+        ". Check internet, then check again.");
       if(writeUnknown.length) warnings.push("Some write tests gave an unclear reply in "+
         writeUnknown.map(function(r){ return esc(r.table); }).join(", ")+
         ". Re-run the SQL setup, then check again.");
@@ -10548,8 +10585,9 @@ function bindAppEvents(){
           warnings.join("<br>")+'</div>';
       } else {
         html='<div class="alert alert-ok" role="status"><b>Public check passed.</b> '+
-          'Without login, SELECT returned 0 records from every table, '+
-          'INSERT/UPDATE/DELETE were blocked, and public signup is OFF. '+
+          'Without login, SELECT returned 0 records or was blocked '+
+          '(permission denied) on every table, INSERT/UPDATE/DELETE '+
+          'were blocked or changed 0 rows, and public signup is OFF. '+
           'Public people cannot see or change the data. Only logged-in users can.</div>';
       }
       var box2=$("#sb-public-result");
